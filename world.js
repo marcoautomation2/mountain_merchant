@@ -116,7 +116,7 @@ export const makeWorld=()=>{
   };
   bench(soup,[2.78,0,-3],Math.PI/2); bench(soup,[-2.9,24,-173],Math.PI/2);
   const rests=[{p:[2.38,0,-3],yaw:Math.PI/2},{p:[-2.5,24,-173],yaw:-Math.PI/2}];
-  for (const s of [47.6,73.6,89.6,98.8,107.9,120.9,128.1,136.4,163.2]){ const x=at(s).w-0.42,c=trail(s,x); log(soup,c,Math.PI/2); rests.push({p:[c[0]-0.4,c[1],c[2]],yaw:Math.PI/2}); }
+  for (const s of [47.6,73.6,89.6,98.8,107.9,120.9,128.1,136.4,163.2]){ const x=at(s).w-0.42,c=trail(s,x); log(soup,c,Math.PI/2); rests.push({p:[c[0]-0.4,c[1],c[2]],yaw:Math.PI/2,look:0.5}); }
   village(-13,20,0,[0.60,0.16,0.12]); village(166,192,24,[0.16,0.27,0.45]);
   let seed=1; const floor=(x,z)=>soupHeight(x,z),soupHeight=(x,z)=>trail(-z,x-centre(-z))[1];
   const place=(s,x,r,sink=0.35,mat='stone')=>{ const c=trail(s,x); if (rests.some(p=>Math.hypot(p.p[0]+0.2-c[0],p.p[2]-c[2])<0.95+r[0])){ return; } rock(soup,[c[0],floor(c[0],c[2])+r[1]*(0.62-1)*sink+r[1]*0.1,c[2]],r,seed++,mat); };
@@ -148,8 +148,8 @@ export const makeWorld=()=>{
   const sapling=(s,x)=>tree(soup,trail(s,x),5+rnd()*2.5,rnd,{slim:0.35,low:0.55});
   const root=(s,x,l)=>{ let a=trail(s,x); for (let k=0;k<4;k++){ const b=trail(s+(k+1)*l/4,x+(rnd()-0.5)*0.3); pole(soup,mad(a,[0,1,0],k%2?0.05:-0.02),mad(b,[0,1,0],k%2?-0.02:0.05),0.045,0.04,'bark',[0.33,0.23,0.15]); a=b; } };
   for (const [s0,s1,w] of [[101.1,106.1,2.7],[129.7,134.5,2.4]]){
-    for (let s=s0;s<s1;s+=0.21){
-      for (let k=0;k<2;k++){ const x=(k?0.5:-0.5)+(rnd()-0.5)*0.9,r=0.075+rnd()*0.05,c=trail(s+rnd()*0.1,x); rock(soup,[c[0],c[1]+0.01,c[2]],[r*1.5,r,r*1.2],seed++,'stone',1.1); }
+    for (let s=s0,side=1;s<s1;s+=0.21,side=-side){
+      for (const [x,wide,r] of [[0.19*side,0.12,[0.19,0.07,0.17]],[-0.68*side,0.4,[0.13,0.08,0.1]]]){ const c=trail(s+rnd()*0.04,x+(rnd()-0.5)*wide),k=0.9+rnd()*0.25; rock(soup,[c[0],c[1]+0.01,c[2]],r.map(q=>q*k),seed++,'stone',1.1); }
       tuft(s+rnd()*0.1,-w*(0.45+0.5*rnd()),0.09+rnd()*0.05); if (rnd()<0.6){ tuft(s,-w*(0.45+0.5*rnd()),0.08+rnd()*0.05); }
     }
     for (let s=s0;s<s1-0.9;s+=0.42){ root(s,w*(0.5+0.4*rnd()),0.9); if (rnd()<0.5){ sapling(s+0.2,w*(0.45+0.5*rnd())); } }

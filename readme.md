@@ -2,6 +2,7 @@
 
 A rough prototype of a first person walking and climbing game.
 You are a poor merchant in 1600 and carry goods between six mountain villages.
+The game starts on a bench in the pass, just before a narrow ledge.
 The roads of the valley are easy; the pass between the lower village and the upper village is hard.
 
 Play: https://marcoautomation2.github.io/mountain_merchant/
@@ -28,7 +29,8 @@ You need a desktop browser, a keyboard and a mouse.
 - `world.js`: builds the pass, its two villages and the lists of villagers, signs and resting places.
 - `land.js`: builds the valley: roads, rivers, bridges and four villages.
 - `props.js`: rocks, houses, trees, benches and logs.
-- `body.js`: the simulation of the body. It has no graphics.
+- `body.js`: the simulation of the body: balance, forces, steps and holds. It has no graphics.
+- `flesh.js`: the only place where the pose of the body changes. A pose is accepted only if no part of the body is inside the world, inside another part of the body or inside a villager, and only if every joint is within the range of a human joint.
 - `view.js`: the drawing, with three.js.
 - `people.js`: how the villagers step aside and step closer. It has no graphics.
 - `folk.js`: the drawing of the villagers and their bubbles.

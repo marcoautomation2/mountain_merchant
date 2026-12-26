@@ -1,3 +1,4 @@
+import {footCaps,palmCaps,bagCaps,bagBack,rollUp} from './flesh.js';
 import {add,sub,mul,mad,dot,cross,len,dist,norm,lerp,flat,mix,clamp,smooth,up,forward,right,noise} from './vec.js';
 import {size} from './body.js';
 import {centre} from './world.js';
@@ -25,10 +26,10 @@ const cloth=(c,bump=0.12,extra={})=>{ const m=new T.MeshStandardMaterial({color:
 const colors={linen:[0.83,0.78,0.67],wool:[0.36,0.25,0.18],doublet:[0.42,0.16,0.12],stocking:[0.74,0.70,0.60],leather:[0.26,0.16,0.10],sole:[0.13,0.09,0.07],skin:[0.78,0.57,0.45],canvas:[0.55,0.46,0.31],strap:[0.33,0.20,0.12],brass:[0.72,0.55,0.25],blanket:[0.24,0.32,0.38]};
 const shadow=m=>{ m.traverse(o=>{ if (o.isMesh){ o.castShadow=true; o.receiveShadow=true; } }); return m; };
 class Tube{
-  constructor(parent,r1,r2,mat,squash=1){
+  constructor(parent,r1,r2,mat,squash=1,bulge=0){
     this.r=[r1,r2]; this.squash=squash; const profile=[];
     for (let k=0;k<=5;k++){ const a=-Math.PI/2+k/5*Math.PI/2; profile.push([Math.cos(a)*r1,Math.sin(a)*r1,0]); }
-    for (let k=1;k<6;k++){ profile.push([r1+(r2-r1)*k/6+0.09*r1*Math.sin(k/6*Math.PI),0,k/6]); }
+    for (let k=1;k<6;k++){ profile.push([r1+(r2-r1)*k/6+bulge*r1*Math.sin(k/6*Math.PI),0,k/6]); }
     for (let k=0;k<=5;k++){ const a=k/5*Math.PI/2; profile.push([Math.cos(a)*r2,Math.sin(a)*r2,1]); }
     this.profile=profile; this.geo=new T.LatheGeometry(profile.map(p=>new T.Vector2(Math.max(p[0],1e-4),p[1]+p[2])),18);
     this.base=this.geo.attributes.position.array.slice(); this.mesh=new T.Mesh(this.geo,mat); this.mesh.castShadow=this.mesh.receiveShadow=true; this.length=1; parent.add(this.mesh); this.mat=mat;
@@ -44,6 +45,7 @@ class Tube{
     this.mesh.matrixAutoUpdate=false; this.mesh.matrix.makeBasis(V(x),V(y),V(mul(z,this.squash))); this.mesh.matrix.setPosition(...a); this.mesh.frustumCulled=false;
   }
 }
+const fit=(g,caps)=>{ for (const o of g.children){ if (!o.isMesh){ continue; } o.updateMatrix(); o.geometry.applyMatrix4(o.matrix); o.position.set(0,0,0); o.rotation.set(0,0,0); o.scale.set(1,1,1); const p=o.geometry.attributes.position; for (let i=0;i<p.count;i++){ const v=[p.getX(i),p.getY(i),p.getZ(i)]; let out=9,q=v; for (const [a,b,r] of caps){ const e=sub(b,a),c=mad(a,e,clamp(dot(sub(v,a),e)/(dot(e,e)+1e-12),0,1)),R=r-0.0015,d=dist(v,c)-R; if (d<out){ out=d; q=d>0?mad(c,norm(sub(v,c)),R):v; } } p.setXYZ(i,...q); } o.geometry.computeVertexNormals(); } return g; };
 const outline=[[0,0.15],[0.028,0.143],[0.044,0.115],[0.05,0.07],[0.042,0],[0.036,-0.07],[0.03,-0.108],[0,-0.12],[-0.03,-0.108],[-0.036,-0.07],[-0.04,0],[-0.043,0.07],[-0.036,0.115],[-0.02,0.143]];
 const footShape=k=>{ const s=new T.Shape(); s.splineThru; const p=outline.map(a=>new T.Vector2(a[0]*k,a[1])); s.moveTo(p[0].x,p[0].y); s.splineThru([...p.slice(1),p[0]]); return s; };
 const makeFoot=(side,ghost)=>{
@@ -58,18 +60,19 @@ const makeFoot=(side,ghost)=>{
   g.add(new T.Mesh(upper,ghost||cloth(colors.leather,0.06,{roughness:0.6,side:T.DoubleSide})));
   const buckle=new T.Mesh(new T.TorusGeometry(0.014,0.0032,6,4),m(colors.brass)); buckle.rotation.set(-0.95,0,Math.PI/4); buckle.position.set(0,0.071,-0.034); g.add(buckle);
   const strap=new T.Mesh(new T.BoxGeometry(0.074,0.005,0.022),m(colors.strap)); strap.rotation.x=0.55; strap.position.set(0,0.066,-0.03); g.add(strap);
-  return shadow(g);
+  return shadow(fit(g,footCaps(side,(x,y,f)=>[x,y,-f])));
 };
 const makeHand=(side,ghost)=>{
   const g=new T.Group(),skin=ghost||cloth(colors.skin,0.04,{roughness:0.7}),fingers=[];
-  const palm=new T.Mesh(new T.SphereGeometry(1,16,12),skin); palm.scale.set(0.043,0.017,0.052); palm.position.set(0,0.018,0.012); g.add(palm);
+  const palm=new T.Mesh(new T.SphereGeometry(1,16,12),skin); palm.scale.set(0.046,0.019,0.056); palm.position.set(0,0.018,0.012); g.add(palm); fit(g,palmCaps(side,(x,y,f)=>[x,y,-f]).slice(0,3));
   const bone=(parent,l,r)=>{ const m=new T.Mesh(new T.CapsuleGeometry(r,l,4,8),skin); m.rotation.x=Math.PI/2; m.position.z=-l/2; parent.add(m); const end=new T.Group(); end.position.z=-l; parent.add(end); return end; };
   for (let k=0;k<4;k++){
-    const root=new T.Group(),l=[0.88,1,0.95,0.78][k]; root.position.set((k-1.5)*0.0195*side*-1,0.018,-0.034); root.rotation.y=(1.5-k)*-0.07*side*-1; g.add(root);
+    const root=new T.Group(),l=[0.88,1,0.95,0.78][k]; root.position.set((k-1.5)*0.0195*side*-1,0.018,-0.034); root.rotation.order='YXZ'; root.rotation.y=(1.5-k)*0.07*side; g.add(root);
     const a=bone(root,0.036*l,0.0088),b=bone(a,0.026*l,0.0081); bone(b,0.018*l,0.0074); fingers.push([root,a,b]);
   }
-  const thumb=new T.Group(); thumb.position.set(-side*0.034,0.014,0.012); thumb.rotation.y=side*0.75; g.add(thumb); const t=bone(thumb,0.034,0.0102); bone(t,0.026,0.009);
-  g.curl=c=>{ fingers.forEach((f,i)=>{ const k=c[i]; f[0].rotation.x=-k*0.55; f[1].rotation.x=-k*1.05; f[2].rotation.x=-k*0.8; }); t.rotation.y=side*0.35; thumb.rotation.x=-Math.max(0,c[0])*0.3; };
+  const thumb=new T.Group(); thumb.position.set(-side*0.034,0.0165,0.012); thumb.rotation.y=side*0.75; g.add(thumb); const t=bone(thumb,0.034,0.0102); bone(t,0.026,0.009);
+  g.curl=c=>{ fingers.forEach((f,i)=>{ const k=c[i]; f[0].rotation.x=-k*0.55; f[1].rotation.x=-k*1.05; f[2].rotation.x=-k*0.8; }); };
+  t.rotation.y=side*0.35;
   return shadow(g);
 };
 const seat=(g,p,n,fwd)=>{ const z=mul(norm(sub(fwd,mul(n,dot(fwd,n)))),-1),x=norm(cross(n,z)); g.matrixAutoUpdate=false; g.matrix.makeBasis(V(x),V(n),V(z)); g.matrix.setPosition(...p); g.matrixWorldNeedsUpdate=true; };
@@ -143,17 +146,17 @@ export class View{
     this.mats=[0,1,2,3].map(i=>i<2?[cloth(colors.linen),cloth(colors.linen)]:[cloth(colors.wool,0.16),cloth(colors.stocking)]);
     this.parts=[0,1,2,3].map(i=>{
       const side=i%2?1:-1,[m1,m2]=this.mats[i];
-      if (i<2){ return {a:new Tube(g,0.062,0.047,m1),b:new Tube(g,0.047,0.031,m2),cuff:new Tube(g,0.037,0.036,cloth(colors.doublet)),end:g.add(makeHand(side))&&g.children.at(-1)}; }
-      return {a:new Tube(g,0.092,0.072,m1),b:new Tube(g,0.056,0.036,m2),cuff:new Tube(g,0.071,0.064,cloth(colors.strap,0.06)),end:g.add(makeFoot(side))&&g.children.at(-1)};
+      if (i<2){ return {a:new Tube(g,0.047,0.041,m1),b:new Tube(g,0.041,0.029,m2),cuff:new Tube(g,0.037,0.036,cloth(colors.doublet)),end:g.add(makeHand(side))&&g.children.at(-1)}; }
+      return {a:new Tube(g,0.08,0.06,m1),b:new Tube(g,0.055,0.036,m2),cuff:new Tube(g,0.062,0.056,cloth(colors.strap,0.06)),end:g.add(makeFoot(side))&&g.children.at(-1)};
     });
     const red=cloth(colors.doublet,0.14);
-    this.pelvis=new Tube(g,0.125,0.125,cloth(colors.wool,0.16),0.82); this.belly=new Tube(g,0.112,0.126,red,0.74); this.chest=new Tube(g,0.126,0.1,red,0.7); this.shoulders=new Tube(g,0.068,0.068,red); this.belt=new Tube(g,0.136,0.136,cloth(colors.leather,0.05),0.8);
+    this.pelvis=new Tube(g,0.124,0.124,cloth(colors.wool,0.16),0.82); this.belly=new Tube(g,0.11,0.118,red,0.72); this.chest=new Tube(g,0.118,0.096,red,0.71); this.shoulders=new Tube(g,0.068,0.068,red); this.belt=new Tube(g,0.127,0.127,cloth(colors.leather,0.05),0.8);
     this.straps=[0,1].map(()=>[0,1,2].map(()=>new Tube(g,0.011,0.011,cloth(colors.strap,0.05)))); this.skirt=[0,1].map(()=>new Tube(g,0.09,0.1,red,0.8));
     this.buttons=Array.from({length:6},()=>{ const m=new T.Mesh(new T.SphereGeometry(0.0085,10,8),cloth(colors.brass,0.01,{metalness:0.6,roughness:0.4})); m.castShadow=true; g.add(m); return m; });
-    this.headMats=[]; const hm=c=>{ const m=cloth(c); this.headMats.push(m); return m; }; this.neck=new Tube(g,0.052,0.048,hm(colors.skin)); this.head=new T.Group(); g.add(this.head);
-    const skull=new T.Mesh(new T.SphereGeometry(0.105,20,16),hm(colors.skin)); skull.scale.set(0.86,1.12,1); const brim=new T.Mesh(new T.CylinderGeometry(0.2,0.22,0.012,28),hm(colors.wool)); brim.position.y=0.065; const crown=new T.Mesh(new T.CylinderGeometry(0.085,0.112,0.12,22),hm(colors.wool)); crown.position.y=0.125; const beard=new T.Mesh(new T.SphereGeometry(0.066,14,10),hm([0.30,0.20,0.13])); beard.position.set(0,-0.075,-0.045); const nose=new T.Mesh(new T.SphereGeometry(0.018,10,8),hm(colors.skin)); nose.position.set(0,-0.005,-0.105); const hair=new T.Mesh(new T.SphereGeometry(0.108,20,14,0,Math.PI),hm([0.30,0.20,0.13])); hair.scale.set(0.92,1.1,0.95); hair.position.set(0,0,0.012); this.head.add(skull,brim,crown,beard,nose,hair); shadow(this.head);
-    this.pack=new T.Group(); g.add(this.pack); const bag=new T.Mesh(this.bagGeo(),cloth(colors.canvas,0.2)),roll=new T.Mesh(new T.CapsuleGeometry(0.062,0.34,6,16),cloth(colors.blanket,0.2)); roll.rotation.z=Math.PI/2; roll.position.set(0,0.33,0.02); const pot=new T.Mesh(new T.SphereGeometry(0.07,16,10,0,6.3,0,1.9),cloth([0.18,0.17,0.17],0.05,{metalness:0.5,roughness:0.5,side:T.DoubleSide})); pot.rotation.x=2.2; pot.position.set(0.17,-0.12,0.16);
-    const flap=new T.Mesh(new T.BoxGeometry(0.05,0.36,0.012),cloth(colors.strap,0.05)); flap.position.set(0,0.02,0.155); this.bag=bag; this.pack.add(bag,roll,pot,flap); shadow(this.pack);
+    this.headMats=[]; const hm=c=>{ const m=cloth(c); this.headMats.push(m); return m; }; this.neck=new Tube(g,0.05,0.046,hm(colors.skin)); this.head=new T.Group(); g.add(this.head);
+    const skull=new T.Mesh(new T.SphereGeometry(0.105,20,16),hm(colors.skin)); skull.scale.set(0.86,1.12,1); const brim=new T.Mesh(new T.TorusGeometry(0.108,0.017,10,32),hm(colors.wool)); brim.rotation.x=Math.PI/2+0.12; brim.position.y=0.045; const crown=new T.Mesh(new T.SphereGeometry(0.126,24,12,0,Math.PI*2,0,1.25),hm(colors.wool)); crown.position.y=0.002; const beard=new T.Mesh(new T.SphereGeometry(0.066,14,10),hm([0.30,0.20,0.13])); beard.position.set(0,-0.075,-0.045); const nose=new T.Mesh(new T.SphereGeometry(0.018,10,8),hm(colors.skin)); nose.position.set(0,-0.005,-0.105); const hair=new T.Mesh(new T.SphereGeometry(0.108,20,14,0,Math.PI),hm([0.30,0.20,0.13])); hair.scale.set(0.92,1.1,0.95); hair.position.set(0,0,0.012); this.head.add(skull,brim,crown,beard,nose,hair); fit(this.head,[[[0,0,0],[0,0,0],0.131]]); fit(this.head,[[[0,0,0],[0,0,0],0.13]]); shadow(this.head);
+    this.pack=new T.Group(); g.add(this.pack); const bag=new T.Mesh(this.bagGeo(),cloth(colors.canvas,0.2)),roll=new T.Mesh(new T.CapsuleGeometry(0.061,0.24,6,16),cloth(colors.blanket,0.2)); roll.rotation.z=Math.PI/2; roll.position.set(0,0.33,0.02); const pot=new T.Mesh(new T.SphereGeometry(0.06,16,10,0,6.3,0,1.9),cloth([0.18,0.17,0.17],0.05,{metalness:0.5,roughness:0.5,side:T.DoubleSide})); pot.rotation.x=2.2; pot.position.set(0.06,-0.13,0.085);
+    const flap=new T.Mesh(new T.BoxGeometry(0.05,0.36,0.012),cloth(colors.strap,0.05)); flap.position.set(0,0.02,0.12); this.bag=new T.Group(); this.bag.add(bag,flap,pot); fit(this.bag,bagCaps(1,(x,y,z)=>[x,y,-z])); this.roll=roll; this.pack.add(this.bag,roll); shadow(this.pack);
   }
   bagGeo(){ const g=new T.BoxGeometry(0.38,0.52,0.28,10,12,8),p=g.attributes.position; for (let i=0;i<p.count;i++){ const x=p.getX(i)/0.19,y=p.getY(i)/0.26,z=p.getZ(i)/0.14,k=1/Math.pow(Math.abs(x)**4+Math.abs(y)**4+Math.abs(z)**4,0.25)*Math.max(Math.abs(x),Math.abs(y),Math.abs(z)),b=1+0.05*noise(x*2,y*2,z*2); p.setXYZ(i,x*0.19*k*b*(1-0.1*y),y*0.26*k*b,z*0.14*k*b*(1-0.15*y)); } g.computeVertexNormals(); return g; }
   overlay(){
@@ -175,18 +178,18 @@ export class View{
   }
   rod(m,a,b){ const d=sub(b,a),l=len(d); m.visible=l>0.01; if (!m.visible){ return; } const y=norm(d),x=norm(cross(y,Math.abs(y[1])<0.95?up:[1,0,0])); m.matrix.makeBasis(V(x),V(d),V(cross(x,y))); m.matrix.setPosition(...lerp(a,b,0.5)); m.matrixWorldNeedsUpdate=true; }
   pose(b){
-    const f=forward(b.yaw),r=right(b.yaw),u=b.axis,p=b.pelvis,at=(h,s=0,k=0)=>add(mad(mad(p,u,h),r,s),mul(f,k));
-    this.pelvis.set(at(-0.04,-0.055),at(-0.04,0.055),f); this.belt.set(at(0.085,-0.028),at(0.085,0.028),f); this.belly.set(at(0.09),at(0.27),r); this.chest.set(at(0.27),at(0.43,0,-0.01),r); this.shoulders.set(at(0.465,-0.15,-0.01),at(0.465,0.15,-0.01));
-    this.skirt.forEach((t,i)=>t.set(at(0.05,(i*2-1)*0.045),at(-0.05,(i*2-1)*0.075,0.01),r)); this.buttons.forEach((m,i)=>m.position.set(...at(0.13+i*0.056,0,0.088+0.008*Math.sin(i*0.6)-(i===5?0.01:0))));
-    this.straps.forEach((s,i)=>{ const x=(i*2-1)*0.105,pts=[at(0.47,x*0.95,-0.15),at(0.55,x,-0.01),at(0.40,x*1.02,0.085),at(0.14,x*1.25,-0.06)]; s.forEach((t,k)=>t.set(pts[k],pts[k+1],r)); });
-    this.neck.set(at(0.5),at(0.6,0,0.01)); const look=b.look(),hf=norm(mad(look,u,0.0001)),hr=right(b.view.yaw); this.head.matrixAutoUpdate=false; const hz=mul(hf,-1),hx=hr,hy=cross(hz,hx); this.head.matrix.makeBasis(V(hx),V(hy),V(hz)); this.head.matrix.setPosition(...add(at(0.70),mul(forward(b.view.yaw),0.02)));
-    this.pack.matrixAutoUpdate=false; const back=mul(norm(sub(f,mul(u,dot(f,u)))),-1); this.pack.matrix.makeBasis(V(cross(u,back)),V(u),V(back)); this.pack.matrix.setPosition(...at(0.27,0,-0.25)); this.pack.children[0].scale.setScalar(0.82+0.3*clamp((b.mass-74)/30,0,1.2));
+    const at=b.flesh.at(),u=b.axis,p=b.pelvis,f=sub(at(0,0,1),p),r=sub(at(0,1),p);
+    this.pelvis.set(at(0,-0.055),at(0,0.055),f); this.belt.set(at(0.085,-0.028),at(0.085,0.028),f); this.belly.set(at(0.09),at(0.27),r); this.chest.set(at(0.27),at(0.43,0,-0.01),r); this.shoulders.set(at(0.465,-0.15,-0.01),at(0.465,0.15,-0.01));
+    this.skirt.forEach((t,i)=>t.set(at(0.05,(i*2-1)*0.045),at(-0.02,(i*2-1)*0.075),r)); this.buttons.forEach((m,i)=>m.position.set(...at(0.13+i*0.056,0,0.081-(i===5?0.01:0))));
+    this.straps.forEach((s,i)=>{ const x=(i*2-1)*0.105,pts=[at(0.47,x*0.95,-0.15),at(0.522,x,-0.01),at(0.40,x*0.9,0.053),at(0.14,x*0.95,-0.03)]; s.forEach((t,k)=>t.set(pts[k],pts[k+1],r)); });
+    this.neck.set(at(0.5),at(0.6,0,0.01)); const look=b.look(),hf=norm(mad(look,u,0.0001)),hr=right(b.view.yaw); this.head.matrixAutoUpdate=false; const hz=mul(hf,-1),hx=hr,hy=cross(hz,hx); this.head.matrix.makeBasis(V(hx),V(hy),V(hz)); this.head.matrix.setPosition(...at(0.70));
+    this.pack.matrixAutoUpdate=false; const back=mul(f,-1); this.pack.matrix.makeBasis(V(r),V(u),V(back)); this.pack.matrix.setPosition(...at(0.27,0,bagBack(b.flesh.bag))); this.roll.position.set(0,rollUp(b.flesh.bag)-0.27,0); this.bag.scale.setScalar(b.flesh.bag);
     for (const l of b.limbs){
       const k=this.parts[l.i],j=l;
       if (l.hand){
-        seat(k.end,l.p,l.n,l.fwd); k.curl=(k.curl||l.curls).map((c,i)=>c+(Math.min(1,l.curls[i]+(l.state==="planted"&&!l.offer?0.22:0))-c)*0.25); k.end.curl(k.curl); k.a.set(j.a,j.m); k.b.set(j.m,j.b); k.cuff.set(lerp(j.m,j.b,0.80),lerp(j.m,j.b,0.93)); continue;
+        seat(k.end,l.pose.p,l.pose.n,l.pose.fwd); k.end.curl(l.grip); k.a.set(j.a,j.m); k.b.set(j.m,j.b); k.cuff.set(lerp(j.m,j.b,0.80),lerp(j.m,j.b,0.93)); continue;
       }
-      seat(k.end,l.pose.p,l.pose.n,l.pose.fwd); const ankle=l.b; k.a.set(j.a,j.m,f); k.b.set(j.m,ankle,f); k.cuff.set(mad(j.m,norm(sub(j.a,j.m)),0.05),mad(j.m,norm(sub(ankle,j.m)),0.035));
+      seat(k.end,l.pose.p,l.pose.n,l.pose.fwd); const ankle=l.b; k.a.set(j.a,j.m,f); k.b.set(j.m,ankle,f); k.cuff.set(mad(j.m,norm(sub(j.a,j.m)),0.05),mad(j.m,norm(sub(ankle,j.m)),0.03));
     }
   }
   frame(b,dt){
