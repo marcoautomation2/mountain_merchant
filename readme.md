@@ -16,7 +16,9 @@ You need a desktop browser, a keyboard and a mouse.
 - Low branches, trunks, thick grass and roots can be held.
 - Both feet together: hold briefly to lower the stance and keep walking low, hold longer to sit, tap to stand up.
 - Both feet together, tap while standing: jump.
-- Looking at the own shoulder or hip turns and curls the spine, so that the shoulder or hip moves back. While holding a wall, looking down leans the body back.
+- Looking down rounds the back: the hips go back, the shoulders and the neck go forward. The spine bends and turns to keep the own torso out of the view. While holding a wall, looking down leans the body back.
+- On a narrow ledge the torso faces the wall and the feet open to the left and to the right, wherever you look.
+- A holding hand turns, and its elbow opens, to keep the wrist straight.
 - On steep ground a foot is placed together with a position of the body where every leg and arm fits; the foot turns with the knee.
 - Both hands holding close together: hold both mouse buttons to pull the head up to the hands, tap to let go.
 - Benches and logs with a banner: sit there to save the place. After a hard fall you start again from the last saved place.
