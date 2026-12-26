@@ -15,7 +15,7 @@ export class Body{
   }
   place(stand,yaw,seat){
     const y=this.soup.supports(stand[0],stand[2]).filter(h=>h.y<stand[1]+0.6).at(-1).y,base=[stand[0],y,stand[2]];
-    Object.assign(this,{yaw,lean:[0,0,0],leanV:[0,0,0],v:[0,0,0],cruise:[0,0,0],energy:0,crouch:0,seat:null,jump:0,hop:0,shift:null,tuck:false,level:true,poise:-9,rising:-9,glide:0,climb:0,away:[0,0,0],dodge:[0,0,0],lookedAt:-9,lastHand:-9,lastCommit:-9,lastFoot:-9,lastPress:-9,beat:0.5,lastReflex:this.t,air:0,off:0,worst:0,wobble:0,error:[0,0,0],torque:[0,0,0],goalAt:null,rump:null});
+    Object.assign(this,{yaw,shock:0,lean:[0,0,0],leanV:[0,0,0],v:[0,0,0],cruise:[0,0,0],energy:0,crouch:0,seat:null,jump:0,hop:0,shift:null,tuck:false,level:true,poise:-9,rising:-9,glide:0,climb:0,away:[0,0,0],dodge:[0,0,0],lookedAt:-9,lastHand:-9,lastCommit:-9,lastFoot:-9,lastPress:-9,beat:0.5,lastReflex:this.t,air:0,off:0,worst:0,wobble:0,error:[0,0,0],torque:[0,0,0],goalAt:null,rump:null});
     this.view.yaw=yaw; this.c=mad(base,up,size.stand+size.centre);
     this.limbs=[0,1,2,3].map(i=>({i,hand:i<2,side:i%2?1:-1,state:'free',p:[0,0,0],n:[0,1,0],fwd:forward(yaw),contacts:[],load:0,press:null,group:0,cmd:null,swing:null,slip:0,strain:0,clash:0,ease:0,qual:1,rest:0,bend:0,curls:[0.55,0.62,0.68,0.72]}));
     for (const l of this.limbs){
@@ -675,7 +675,8 @@ export class Body{
     if (!this.level && this.glide<0.4 && len(this.v)<1.5 && !this.jump){ for (const l of this.feet()){ const r=sub(this.hip(l),this.ankle(l)),far=len(r)-legMax-0.05; if (far>0){ const d=norm(r); this.c=mad(this.c,d,-Math.min(far,0.02)); this.v=mad(this.v,d,-Math.max(0,dot(this.v,d))); } } }
     const F=this.flesh,to={c:this.c,lean:this.lean,yaw:this.yaw},was=F.was; Object.assign(this,was); F.crowd=this.people.filter(p=>Math.hypot(p.at[0]-to.c[0],p.at[2]-to.c[2])<1.8).map(p=>({who:p,caps:folkCaps(p),arms:p.arms||[]}));
     F.order=[2,3,0,1].sort((a,b)=>(this.limbs[b].state==='planted')-(this.limbs[a].state==='planted')); F.debt=F.measure()+1e-9; F.swell(); const {walls,held,shut}=F.carry(to);
-    if (held){ const lost=sub(to.c,this.c); for (const w of walls){ this.v=mad(this.v,w,Math.max(0,-dot(this.v,w))); } if (shut.size){ this.v=mad(this.v,lost,-0.5/dt); } this.leanV=mul(this.leanV,0.5); }
+    const speed=this.v; if (held){ const lost=sub(to.c,this.c); for (const w of walls){ this.v=mad(this.v,w,Math.max(0,-dot(this.v,w))); } if (shut.size){ this.v=mad(this.v,lost,-0.5/dt); } this.leanV=mul(this.leanV,0.5); }
+    this.shock=this.shock*Math.exp(-dt*12)+Math.max(0,len(speed)-len(this.v)); this.worst=Math.max(this.worst,this.shock);
     for (const l of this.limbs){
       if (l.hand && l.state==='planted' && !l.offer){ this.regrip(l,dt); }
       let to=this.tilt(l),sway=0; if (l.state==='planted' || l.path && F.block[l.i]>0.4){ l.path=l.search=null; }
