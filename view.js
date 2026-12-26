@@ -205,7 +205,7 @@ export class View{
       if (l.press!==null && !b.both(l) && !b.hauls(l)){ const g=b.ghost(l,aim); k=g.hold; q=g; } else if (l.cmd){ k=l.cmd.hold; q={q:l.cmd.q}; } else if (l.swing){ k=l.swing.to.none?null:l.swing.to; }
       o.g.visible=!!(on||l.swing&&k); o.near.visible=o.far.visible=false; o.dots.forEach(d=>{ d.visible=false; });
       if (!o.g.visible){ return; }
-      const n=k?k.n:l.hand?mul(look,-1):up,fw=k?k.fwd:l.hand?mad(up,look,0.1):forward(b.view.yaw),pos=k?k.p:q.q,qual=k?k.qual:0; seat(o.g,pos,n,fw);
+      const pos=k?k.p:q.q,{n,fwd}=k||b.openly(l,pos),qual=k?k.qual:0; seat(o.g,pos,n,fwd);
       const c=!k?0xb9c4cc:qual>0.7?0x8ff0c0:qual>0.35?0xffd75e:0xff7a4d; o.solid.color.set(c); o.solid.emissive.set(c).multiplyScalar(0.45); o.veil.color.set(c); o.solid.opacity=on?0.8:0.25; o.veil.opacity=on?0.22:0.08; o.near.material.color.set(c); o.far.material.color.set(0xffffff);
       if (l.press!==null && q){ const from=l.hand?mad(l.p,l.n,0.03):mad(q.start,up,0.05); this.rod(o.near,from,mad(pos,n,0.03)); this.rod(o.far,mad(pos,n,0.03),mad(q.line,up,l.hand?0:0.03)); }
       if (k && !l.hand && on){ k.contacts.forEach((x,j)=>{ const d=o.dots[j]; d.visible=true; d.position.set(...x.p); d.material.color.set(c); }); }

@@ -18,7 +18,8 @@ You need a desktop browser, a keyboard and a mouse.
 - Both feet together, tap while standing: jump.
 - Looking down rounds the back: the hips go back, the shoulders and the neck go forward. The spine bends and turns to keep the own torso out of the view. While holding a wall, looking down leans the body back.
 - On a narrow ledge the torso faces the wall and the feet open to the left and to the right, wherever you look.
-- A holding hand turns, and its elbow opens, to keep the wrist straight.
+- Holding hands place the torso, the torso places the hips, and the hips place the feet. Where the player looks only decides where a hand or a foot goes.
+- A hand points along its arm, never toward the feet, and its elbow opens to keep the wrist straight.
 - On steep ground a foot is placed together with a position of the body where every leg and arm fits; the foot turns with the knee.
 - Both hands holding close together: hold both mouse buttons to pull the head up to the hands, tap to let go.
 - Benches and logs with a banner: sit there to save the place. After a hard fall you start again from the last saved place.
