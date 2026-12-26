@@ -2,7 +2,7 @@
 
 A rough prototype of a first person walking and climbing game.
 You are a poor merchant in 1600 and carry goods between six mountain villages.
-The game starts on a bench in the pass, just before a narrow ledge.
+The game starts on a log in the pass, just before a rock wall.
 The roads of the valley are easy; the pass between the lower village and the upper village is hard.
 
 Play: https://marcoautomation2.github.io/mountain_merchant/

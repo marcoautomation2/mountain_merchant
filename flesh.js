@@ -93,7 +93,7 @@ export class Flesh{
     const c=l.hand?this.chest():null,u=c?c.u:this.b.axis,f=c?c.f:norm(onPlane(forward(this.b.yaw),u)),r=cross(f,u),A=norm(sub(m,a)),B=norm(sub(b,m)),x=dot(A,r)*l.side,y=-dot(A,u),z=dot(A,f),pos=v=>Math.max(0,v);
     if (l.hand){ return pos(-0.8-z)+pos(-0.65-x)+pos(Math.min(-y,-0.35-z)); }
     const ax=cross(A,u),q=add(add(mul(r,y),cross(ax,r)),mul(ax,dot(ax,r)/(1+y+1e-6))),R=norm(onPlane(q,A)),h=norm(onPlane(cross(B,A),A)),turn=Math.atan2(dot(cross(R,h),A),dot(R,h))*l.side,bent=clamp((Math.acos(clamp(dot(A,B),-1,1))-0.35)*3,0,1),pitch=-Math.atan2(dot(B,pose.fwd),-dot(B,pose.n)),roll=Math.abs(dot(B,cross(pose.fwd,pose.n)));
-    return pos(-0.42-z)+pos(Math.min(-0.1-z,x-0.5))+pos(-0.6-y)+pos(x-0.94)+pos(-0.45-x)+pos(Math.min(0.35-y,0.17-0.5*y-z))+pos(Math.max(turn-1.3,-turn-0.8))*bent*0.5+pos(Math.abs(pitch)-0.95)*0.5+pos(roll-0.6);
+    return pos(-0.42-z)+pos(Math.min(-0.1-z,x-0.5))+pos(-0.6-y)+pos(x-0.94)+pos(-0.45-x)+pos(Math.min(0.35-y,0.17-0.5*y-z))+pos(Math.max(turn-1.3-0.7*clamp(1.1-y,0,1),-turn-0.8))*bent*0.5+pos(Math.abs(pitch)-0.95)*0.5+pos(roll-0.6-0.15*clamp(1.1-y,0,1));
   }
   relax(l,to){
     const j=this.now[l.i],s=norm(sub(j.m,j.b)); let {n,fwd}=to; const x=cross(fwd,n),pitch=Math.atan2(dot(s,fwd),dot(s,n)),a=pitch-clamp(pitch,-0.8,0.8),n1=add(mul(n,Math.cos(a)),mul(fwd,Math.sin(a))); fwd=sub(mul(fwd,Math.cos(a)),mul(n,Math.sin(a))); n=n1;

@@ -5,7 +5,7 @@ import {sub,mad,norm,len,dist,flat,forward} from './vec.js';
 import {mingle} from './people.js';
 import {roads,rivers,towns} from './land.js';
 const $=id=>document.getElementById(id),canvas=$('scene'),world=makeWorld(),view=new View(canvas,world);
-const first=world.rests[3],b=new Body(world.soup,first.p,first.yaw,true,world.folk);
+const first=world.rests[4],b=new Body(world.soup,first.p,first.yaw,true,world.folk);
 const goods={cheese:{name:'cheese',kg:2,have:2},cloth:{name:'wool cloth',kg:1.5,have:4},salt:{name:'salt',kg:3,have:0},nails:{name:'iron nails',kg:4,have:0},fish:{name:'fish',kg:2,have:0},bread:{name:'bread',kg:1,have:0}},all=Object.values(goods);
 let coins=30,playing=false,slow=1,fade=0,note='',noteTill=0,met=false,locked=false;
 const say=t=>{ note=t; noteTill=b.t+4; };
