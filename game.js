@@ -81,7 +81,7 @@ const hud=()=>{
   $('note').textContent=b.t<noteTill?note:'';
 };
 const hurt=()=>{
-  if (!fade && (b.worst>7.2 || b.c[1]<-60)){ const g=all.filter(g=>g.have>0).sort((a,c)=>c.have-a.have)[0]; if (g){ g.have--; load(); say(`Hard fall: you lost some ${g.name}`); } else { say('Hard fall'); } fade=1; b.falls++; }
+  if (!fade && (b.worst>6 || b.c[1]<-60)){ const g=all.filter(g=>g.have>0).sort((a,c)=>c.have-a.have)[0]; if (g){ g.have--; load(); say(`Hard fall: you lost some ${g.name}`); } else { say('Hard fall'); } fade=1; b.falls++; }
   b.worst=0;
 };
 let last=0,left=0; const dt=1/120;

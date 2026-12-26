@@ -153,8 +153,8 @@ export class View{
     this.pelvis=new Tube(g,0.124,0.124,cloth(colors.wool,0.16),0.82); this.belly=new Tube(g,0.11,0.118,red,0.72); this.chest=new Tube(g,0.118,0.096,red,0.71); this.shoulders=new Tube(g,0.068,0.068,red); this.belt=new Tube(g,0.127,0.127,cloth(colors.leather,0.05),0.8);
     this.straps=[0,1].map(()=>[0,1,2].map(()=>new Tube(g,0.011,0.011,cloth(colors.strap,0.05)))); this.skirt=[0,1].map(()=>new Tube(g,0.09,0.1,red,0.8));
     this.buttons=Array.from({length:6},()=>{ const m=new T.Mesh(new T.SphereGeometry(0.0085,10,8),cloth(colors.brass,0.01,{metalness:0.6,roughness:0.4})); m.castShadow=true; g.add(m); return m; });
-    this.headMats=[]; const hm=c=>{ const m=cloth(c); this.headMats.push(m); return m; }; this.neck=new Tube(g,0.05,0.046,hm(colors.skin)); this.head=new T.Group(); g.add(this.head);
-    const skull=new T.Mesh(new T.SphereGeometry(0.105,20,16),hm(colors.skin)); skull.scale.set(0.86,1.12,1); const brim=new T.Mesh(new T.TorusGeometry(0.108,0.017,10,32),hm(colors.wool)); brim.rotation.x=Math.PI/2+0.12; brim.position.y=0.045; const crown=new T.Mesh(new T.SphereGeometry(0.126,24,12,0,Math.PI*2,0,1.25),hm(colors.wool)); crown.position.y=0.002; const beard=new T.Mesh(new T.SphereGeometry(0.066,14,10),hm([0.30,0.20,0.13])); beard.position.set(0,-0.075,-0.045); const nose=new T.Mesh(new T.SphereGeometry(0.018,10,8),hm(colors.skin)); nose.position.set(0,-0.005,-0.105); const hair=new T.Mesh(new T.SphereGeometry(0.108,20,14,0,Math.PI),hm([0.30,0.20,0.13])); hair.scale.set(0.92,1.1,0.95); hair.position.set(0,0,0.012); this.head.add(skull,brim,crown,beard,nose,hair); fit(this.head,[[[0,0,0],[0,0,0],0.131]]); fit(this.head,[[[0,0,0],[0,0,0],0.13]]); shadow(this.head);
+    this.neck=new Tube(g,0.05,0.046,cloth(colors.skin)); this.head=new T.Group(); g.add(this.head);
+    const skull=new T.Mesh(new T.SphereGeometry(0.105,20,16),cloth(colors.skin)); skull.scale.set(0.86,1.12,1); const brim=new T.Mesh(new T.TorusGeometry(0.108,0.017,10,32),cloth(colors.wool)); brim.rotation.x=Math.PI/2+0.12; brim.position.y=0.045; const crown=new T.Mesh(new T.SphereGeometry(0.126,24,12,0,Math.PI*2,0,1.25),cloth(colors.wool)); crown.position.y=0.002; const beard=new T.Mesh(new T.SphereGeometry(0.066,14,10),cloth([0.30,0.20,0.13])); beard.position.set(0,-0.075,-0.045); const nose=new T.Mesh(new T.SphereGeometry(0.018,10,8),cloth(colors.skin)); nose.position.set(0,-0.005,-0.105); const hair=new T.Mesh(new T.SphereGeometry(0.108,20,14,0,Math.PI),cloth([0.30,0.20,0.13])); hair.scale.set(0.92,1.1,0.95); hair.position.set(0,0,0.012); this.head.add(skull,brim,crown,beard,nose,hair); fit(this.head,[[[0,0,0],[0,0,0],0.131]]); fit(this.head,[[[0,0,0],[0,0,0],0.13]]); shadow(this.head);
     this.pack=new T.Group(); g.add(this.pack); const bag=new T.Mesh(this.bagGeo(),cloth(colors.canvas,0.2)),roll=new T.Mesh(new T.CapsuleGeometry(0.061,0.24,6,16),cloth(colors.blanket,0.2)); roll.rotation.z=Math.PI/2; roll.position.set(0,0.33,0.02); const pot=new T.Mesh(new T.SphereGeometry(0.06,16,10,0,6.3,0,1.9),cloth([0.18,0.17,0.17],0.05,{metalness:0.5,roughness:0.5,side:T.DoubleSide})); pot.rotation.x=2.2; pot.position.set(0.06,-0.13,0.085);
     const flap=new T.Mesh(new T.BoxGeometry(0.05,0.36,0.012),cloth(colors.strap,0.05)); flap.position.set(0,0.02,0.12); this.bag=new T.Group(); this.bag.add(bag,flap,pot); fit(this.bag,bagCaps(1,(x,y,z)=>[x,y,-z])); this.roll=roll; this.pack.add(this.bag,roll); shadow(this.pack);
   }
@@ -178,12 +178,12 @@ export class View{
   }
   rod(m,a,b){ const d=sub(b,a),l=len(d); m.visible=l>0.01; if (!m.visible){ return; } const y=norm(d),x=norm(cross(y,Math.abs(y[1])<0.95?up:[1,0,0])); m.matrix.makeBasis(V(x),V(d),V(cross(x,y))); m.matrix.setPosition(...lerp(a,b,0.5)); m.matrixWorldNeedsUpdate=true; }
   pose(b){
-    const at=b.flesh.at(),u=b.axis,p=b.pelvis,f=sub(at(0,0,1),p),r=sub(at(0,1),p);
+    const at=b.flesh.at(),f=sub(at(0,0,1),at(0)),{u,r,f:front}=b.flesh.chest();
     this.pelvis.set(at(0,-0.055),at(0,0.055),f); this.belt.set(at(0.085,-0.028),at(0.085,0.028),f); this.belly.set(at(0.09),at(0.27),r); this.chest.set(at(0.27),at(0.43,0,-0.01),r); this.shoulders.set(at(0.465,-0.15,-0.01),at(0.465,0.15,-0.01));
     this.skirt.forEach((t,i)=>t.set(at(0.05,(i*2-1)*0.045),at(-0.02,(i*2-1)*0.075),r)); this.buttons.forEach((m,i)=>m.position.set(...at(0.13+i*0.056,0,0.081-(i===5?0.01:0))));
     this.straps.forEach((s,i)=>{ const x=(i*2-1)*0.105,pts=[at(0.47,x*0.95,-0.15),at(0.522,x,-0.01),at(0.40,x*0.9,0.053),at(0.14,x*0.95,-0.03)]; s.forEach((t,k)=>t.set(pts[k],pts[k+1],r)); });
-    this.neck.set(at(0.5),at(0.6,0,0.01)); const look=b.look(),hf=norm(mad(look,u,0.0001)),hr=right(b.view.yaw); this.head.matrixAutoUpdate=false; const hz=mul(hf,-1),hx=hr,hy=cross(hz,hx); this.head.matrix.makeBasis(V(hx),V(hy),V(hz)); this.head.matrix.setPosition(...at(0.70));
-    this.pack.matrixAutoUpdate=false; const back=mul(f,-1); this.pack.matrix.makeBasis(V(r),V(u),V(back)); this.pack.matrix.setPosition(...at(0.27,0,bagBack(b.flesh.bag))); this.roll.position.set(0,rollUp(b.flesh.bag)-0.27,0); this.bag.scale.setScalar(b.flesh.bag);
+    this.neck.set(at(0.5),at.neck(0.6)); const look=b.look(),hf=norm(mad(look,u,0.0001)),hr=right(b.view.yaw); this.head.matrixAutoUpdate=false; const hz=mul(hf,-1),hx=hr,hy=cross(hz,hx); this.head.matrix.makeBasis(V(hx),V(hy),V(hz)); this.head.matrix.setPosition(...at.neck(0.7));
+    this.pack.matrixAutoUpdate=false; const back=mul(front,-1); this.pack.matrix.makeBasis(V(r),V(u),V(back)); this.pack.matrix.setPosition(...at(0.27,0,bagBack(b.flesh.bag))); this.roll.position.set(0,rollUp(b.flesh.bag)-0.27,0); this.bag.scale.setScalar(b.flesh.bag);
     for (const l of b.limbs){
       const k=this.parts[l.i],j=l;
       if (l.hand){
@@ -193,7 +193,7 @@ export class View{
     }
   }
   frame(b,dt){
-    this.pose(b); this.folk.frame(b,dt,seat); const first=!this.third; this.headMats.forEach(m=>{ m.colorWrite=!first; m.depthWrite=!first; });
+    this.pose(b); this.folk.frame(b,dt,seat);
     const look=b.look(); let eye=b.eye;
     if (this.third){ const side=mad(mad(mul(look,-2.5),right(b.view.yaw),0.55),up,0.25),d=len(side),n=norm(side),h=this.world.soup.ray(eye,n,d+0.2); eye=mad(eye,n,h?Math.max(0.2,h.d-0.2):d); }
     this.camera.position.set(...eye); this.camera.up.set(0,1,0); this.camera.lookAt(...add(eye,look)); this.dome.position.copy(this.camera.position);
@@ -232,7 +232,7 @@ export class View{
   aside(b,q,full){
     const c=this.sideCamera,s=this.side||1,out=mul(right(b.yaw),s),feet=b.feet(),low=feet.length?Math.min(...feet.map(l=>l.p[1])):b.c[1]-1.1,tall=1.12,wide=tall*q.w/q.h,at=[b.c[0],mix(low,b.c[1]-1.08,0.5)+0.93,b.c[2]];
     Object.assign(c,{left:-wide,right:wide,top:tall,bottom:-tall}); c.position.set(...mad(at,out,0.75)); c.up.set(0,1,0); c.lookAt(...at); c.updateProjectionMatrix();
-    this.headMats.forEach(m=>{ m.colorWrite=m.depthWrite=true; }); const fog=this.scene.fog; this.scene.fog=null; this.dome.position.set(...at);
+    const fog=this.scene.fog; this.scene.fog=null; this.dome.position.set(...at);
     this.r.setScissorTest(true); this.r.setViewport(q.x,q.y,q.w,q.h); this.r.setScissor(q.x,q.y,q.w,q.h); this.r.shadowMap.autoUpdate=full; const back=this.scene.background; this.scene.background=this.paper; this.dome.visible=false; this.r.render(this.scene,c);
     this.scene.background=back; this.dome.visible=true; this.scene.fog=fog; this.r.setScissorTest(false);
   }
