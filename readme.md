@@ -10,7 +10,8 @@ You need a desktop browser, a keyboard and a mouse.
 - `A` and `D`: left foot and right foot.
 - Left and right mouse button: left arm and right arm.
 - Hold, look at the place to reach, release. A short press goes back, a long press goes far ahead.
-- Both feet together: hold to crouch or sit, tap to stand up.
+- Both feet together: hold briefly to lower the stance and keep walking low, hold longer to sit, tap to stand up.
+- `V`: small side view (right side, left side, off).
 
 ## Files
 

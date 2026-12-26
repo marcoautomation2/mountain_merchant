@@ -1,4 +1,4 @@
-import {add,sub,mul,mad,dot,cross,len,dist,norm,lerp,flat,clamp,smooth,up,forward,right,noise} from './vec.js';
+import {add,sub,mul,mad,dot,cross,len,dist,norm,lerp,flat,mix,clamp,smooth,up,forward,right,noise} from './vec.js';
 import {size} from './body.js';
 import {centre} from './world.js';
 export const lensShift=0.36;
@@ -73,7 +73,7 @@ const makeHand=(side,ghost)=>{
 const seat=(g,p,n,fwd)=>{ const z=mul(norm(sub(fwd,mul(n,dot(fwd,n)))),-1),x=norm(cross(n,z)); g.matrixAutoUpdate=false; g.matrix.makeBasis(V(x),V(n),V(z)); g.matrix.setPosition(...p); g.matrixWorldNeedsUpdate=true; };
 export class View{
   constructor(canvas,world){
-    this.world=world; this.third=false; this.physics=false;
+    this.world=world; this.third=false; this.physics=false; this.side=1; this.only=null; this.paper=tone([0.74,0.80,0.84]); this.sideCamera=new T.OrthographicCamera(-1,1,1,-1,0.01,60);
     const r=this.r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'}); r.setPixelRatio(Math.min(devicePixelRatio,1.5));
     r.outputEncoding=T.sRGBEncoding; r.toneMapping=T.ACESFilmicToneMapping; r.toneMappingExposure=1.05; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap;
     this.scene=new T.Scene(); this.camera=new T.PerspectiveCamera(74,1,0.03,900); this.scene.fog=new T.Fog(tone([0.80,0.82,0.82]),35,330);
@@ -187,7 +187,18 @@ export class View{
       this.com.position.set(...b.c); if (b.goalAt){ this.goal.position.set(...b.goalAt); } const feet=b.feet(),cap=b.capture(); this.cap.position.set(cap[0],feet.length?Math.max(...feet.map(l=>l.p[1]))+0.02:cap[1]-1,cap[2]);
     }
     this.mats.forEach((m,i)=>m.forEach(x=>{ const k=this.physics?clamp(b.limbs[i].load/900,0,1):0; x.emissive.setRGB(k*0.7,k*0.12,0); }));
-    this.r.render(this.scene,this.camera);
+    const {width,height}=this.r.domElement,wide=width/this.r.getPixelRatio(),high=height/this.r.getPixelRatio(),full=this.only==='side';
+    this.r.setViewport(0,0,wide,high); this.r.shadowMap.autoUpdate=true;
+    if (!full){ this.r.render(this.scene,this.camera); }
+    if (this.side && document.body.classList.contains('playing') || full){ this.aside(b,full?{x:0,y:0,w:wide,h:high}:this.inset(wide,high),full); }
+  }
+  inset(w,h){ const s=clamp(w*0.21,128,270),t=Math.min(s*1.2,h*0.46); return {x:14,y:h-14-t,w:s,h:t}; }
+  aside(b,q,full){
+    const c=this.sideCamera,s=this.side||1,out=mul(right(b.yaw),s),feet=b.feet(),low=feet.length?Math.min(...feet.map(l=>l.p[1])):b.c[1]-1.1,tall=1.12,wide=tall*q.w/q.h,at=[b.c[0],mix(low,b.c[1]-1.08,0.5)+0.93,b.c[2]];
+    Object.assign(c,{left:-wide,right:wide,top:tall,bottom:-tall}); c.position.set(...mad(at,out,0.75)); c.up.set(0,1,0); c.lookAt(...at); c.updateProjectionMatrix();
+    this.headMats.forEach(m=>{ m.colorWrite=m.depthWrite=true; }); const fog=this.scene.fog; this.scene.fog=null; this.dome.position.set(...at);
+    this.r.setScissorTest(true); this.r.setViewport(q.x,q.y,q.w,q.h); this.r.setScissor(q.x,q.y,q.w,q.h); this.r.shadowMap.autoUpdate=full; const back=this.scene.background; this.scene.background=this.paper; this.dome.visible=false; this.r.render(this.scene,c);
+    this.scene.background=back; this.dome.visible=true; this.scene.fog=fog; this.r.setScissorTest(false);
   }
   resize(w,h){ this.r.setSize(w,h,false); this.camera.aspect=w/h; this.camera.fov=w<h?92:80; this.camera.updateProjectionMatrix(); this.camera.projectionMatrix.elements[9]=-lensShift; this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert(); }
 }

@@ -40,6 +40,7 @@ addEventListener('keydown',e=>{
   if (e.code in codes){ e.preventDefault(); if (!e.repeat){ b.press(codes[e.code]); } return; }
   if (e.repeat){ return; }
   if (e.code==='KeyC'){ view.third=!view.third; }
+  if (e.code==='KeyV'){ view.side=view.side===1?-1:view.side===-1?0:1; document.body.classList.toggle('aside',!!view.side); }
   if (e.code==='KeyF'){ view.physics=!view.physics; }
   if (e.code==='KeyR'){ b.place(b.safe.p,b.safe.yaw,b.safe.seat); }
   if (e.code==='KeyT'){ slow=slow===1?0.25:1; say(slow===1?'Normal speed':'Quarter speed'); }
@@ -73,5 +74,5 @@ const loop=now=>{
   if (fade){ fade+=passed*2.2; if (fade>2 && !b.back){ b.place(b.safe.p,b.safe.yaw,b.safe.seat); b.back=true; } if (fade>3){ fade=0; b.back=false; } }
   $('veil').style.opacity=fade?Math.max(0,1-Math.abs(fade-2)):0; view.frame(b,passed);
 };
-hud(); $('loading').remove(); $('menu').hidden=false; requestAnimationFrame(loop);
+document.body.classList.add('aside'); hud(); $('loading').remove(); $('menu').hidden=false; requestAnimationFrame(loop);
 window.game={b,view,go,play,tune,places,trail};
