@@ -1,6 +1,7 @@
 import {add,sub,mul,mad,dot,cross,len,dist,norm,lerp,flat,mix,clamp,smooth,up,forward,right,noise} from './vec.js';
 import {size} from './body.js';
 import {centre} from './world.js';
+import {Folk} from './folk.js';
 export const lensShift=0.36;
 const T=window.THREE,V=a=>new T.Vector3(a[0],a[1],a[2]);
 const lin=c=>c.map(x=>Math.pow(clamp(x,0,1),2.2)),tone=c=>new T.Color(...lin(c));
@@ -79,16 +80,16 @@ export class View{
     this.scene=new T.Scene(); this.camera=new T.PerspectiveCamera(74,1,0.03,900); this.scene.fog=new T.Fog(tone([0.80,0.82,0.82]),35,330);
     this.sun=new T.DirectionalLight(tone([1,0.90,0.74]),2.7); this.sunDir=norm([-0.62,0.62,0.42]); const c=this.sun.shadow.camera; c.left=c.bottom=-14; c.right=c.top=14; c.near=1; c.far=90;
     this.sun.castShadow=true; this.sun.shadow.mapSize.set(2048,2048); this.sun.shadow.bias=-0.0004; this.sun.shadow.normalBias=0.012; this.scene.add(this.sun,this.sun.target,new T.HemisphereLight(tone([0.66,0.78,0.92]),tone([0.45,0.38,0.30]),0.85));
-    this.land(); this.sky(); this.person(); this.overlay();
+    this.land(); this.sky(); this.person(); this.overlay(); this.folk=new Folk(T,this.scene,world.folk,{Tube,cloth,makeHand});
   }
   land(){
     const s=this.world.soup,geo=new T.BufferGeometry(); geo.setAttribute('position',new T.BufferAttribute(new Float32Array(s.pos),3)); geo.setAttribute('color',new T.BufferAttribute(new Float32Array(s.color).map(x=>Math.pow(clamp(x,0,1),2.2)),3)); geo.computeVertexNormals();
     const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:0.95,flatShading:true}); mat.onBeforeCompile=grain(9,0.16,0.42); const mesh=new T.Mesh(geo,mat); mesh.castShadow=mesh.receiveShadow=true; this.scene.add(mesh);
     const blade=new T.BufferGeometry(),p=[]; for (let k=0;k<7;k++){ const a=k*0.9,x=Math.cos(a),z=Math.sin(a),h=0.08+0.07*((k*7)%5)/5; p.push(x*0.03-z*0.008,-0.03,z*0.03+x*0.008,x*0.03+z*0.008,-0.03,z*0.03-x*0.008,x*(0.08+0.03*(k%3)),h,z*(0.08+0.03*(k%3))); }
     blade.setAttribute('position',new T.Float32BufferAttribute(p,3)); blade.setAttribute('normal',new T.Float32BufferAttribute(p.map((_,i)=>i%3===1?1:0),3));
-    const grass=new T.InstancedMesh(blade,this.grass=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:1}),this.world.tufts.length),m=new T.Matrix4(),q=new T.Quaternion();
+    const grass=new T.InstancedMesh(blade,this.grass=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:1}),(this.tufts=[...this.world.tufts,...this.world.clumps.flatMap(([x,y,z,r])=>[0,1,2,3,4].map(i=>[x+Math.cos(i*2.4)*r*0.45*Math.sqrt(i),y+r*0.55,z+Math.sin(i*2.4)*r*0.45*Math.sqrt(i),i/5,1.1+r*5]))]).length),m=new T.Matrix4(),q=new T.Quaternion();
     this.grass.onBeforeCompile=s=>{ s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal); vec3 geometryNormal=normal;'); };
-    this.world.tufts.forEach(([x,y,z,k],i)=>{ q.setFromAxisAngle(V(up),k*40); const f=0.7+k*1.1; m.compose(new T.Vector3(x,y,z),q,new T.Vector3(f,f*(0.8+k*0.5),f)); grass.setMatrixAt(i,m); grass.setColorAt(i,tone([0.36+0.2*k,0.42+0.08*k,0.18])); }); grass.receiveShadow=true; this.scene.add(grass);
+    this.tufts.forEach(([x,y,z,k,big=0],i)=>{ q.setFromAxisAngle(V(up),k*40); const f=big||0.7+k*1.1; m.compose(new T.Vector3(x,y,z),q,new T.Vector3(f,f*(0.8+k*0.5),f)); grass.setMatrixAt(i,m); grass.setColorAt(i,tone(big?[0.60+0.16*k,0.58+0.08*k,0.22]:[0.36+0.2*k,0.42+0.08*k,0.18])); }); grass.receiveShadow=true; this.scene.add(grass);
     const w=this.world.water,wg=new T.PlaneGeometry(1,1,70,34),wp=wg.attributes.position,wc=[]; this.waterBase=[];
     for (let i=0;i<wp.count;i++){
       const across=-13+(wp.getX(i)+0.5)*19,s=w.s0+(wp.getY(i)+0.5)*(w.s1-w.s0),x=centre(s)+across,out=Math.max(0,Math.abs(across)-1.4),pinch=smooth(0,1.1,out)*0.84,z=-(s+((w.s0+w.s1)/2-s)*pinch),g=this.world.soup.supports(x,z).map(h=>h.y).filter(y=>y<w.y+6).at(-1)??w.y;
@@ -164,7 +165,7 @@ export class View{
     }
   }
   frame(b,dt){
-    this.pose(b); const first=!this.third; this.headMats.forEach(m=>{ m.colorWrite=!first; m.depthWrite=!first; });
+    this.pose(b); this.folk.frame(b,dt,seat); const first=!this.third; this.headMats.forEach(m=>{ m.colorWrite=!first; m.depthWrite=!first; });
     const look=b.look(); let eye=b.eye;
     if (this.third){ const side=mad(mad(mul(look,-2.5),right(b.view.yaw),0.55),up,0.25),d=len(side),n=norm(side),h=this.world.soup.ray(eye,n,d+0.2); eye=mad(eye,n,h?Math.max(0.2,h.d-0.2):d); }
     this.camera.position.set(...eye); this.camera.up.set(0,1,0); this.camera.lookAt(...add(eye,look)); this.dome.position.copy(this.camera.position);

@@ -16,7 +16,7 @@ const closest=(p,a,b,c)=>{
   return mad(mad(a,ab,vb*k),ac,vc*k);
 };
 export class Soup{
-  constructor(cell=0.5){ this.cell=cell; this.pos=[]; this.color=[]; this.mat=[]; this.solid=[]; }
+  constructor(cell=0.25){ this.cell=cell; this.pos=[]; this.color=[]; this.mat=[]; this.solid=[]; }
   tri(a,b,c,mat,color,solid=true){
     this.pos.push(...a,...b,...c); this.mat.push(mat); this.solid.push(solid);
     this.color.push(...(color.length===3?[...color,...color,...color]:color));
@@ -87,7 +87,7 @@ export class Soup{
     const test=t=>{
       if (this.seen[t]===stamp){ return; }
       this.seen[t]=stamp; const i=t*9;
-      if (Math.min(q[i+1],q[i+4],q[i+7])>p[1]+best || Math.max(q[i+1],q[i+4],q[i+7])<p[1]-best){ return; }
+      for (let a=0;a<3;a++){ if (Math.min(q[i+a],q[i+a+3],q[i+a+6])>p[a]+best || Math.max(q[i+a],q[i+a+3],q[i+a+6])<p[a]-best){ return; } }
       const k=closest(p,...this.corners(t)),d=dist(k,p);
       if (d<best){ best=d; at=k; tri=t; }
     };
