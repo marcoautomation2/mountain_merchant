@@ -1,11 +1,13 @@
 import {add,sub,mul,mad,cross,dot,norm,clamp,noise} from './vec.js';
 export const palette={grass:[0.33,0.40,0.19],dirt:[0.43,0.33,0.23],scree:[0.47,0.44,0.40],stone:[0.50,0.48,0.45],wet:[0.24,0.25,0.25],cliff:[0.52,0.49,0.45]};
 export const shade=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
-export const ico=(()=>{
+const gem=(()=>{
   const g=(1+Math.sqrt(5))/2,v=[[-1,g,0],[1,g,0],[-1,-g,0],[1,-g,0],[0,-1,g],[0,1,g],[0,-1,-g],[0,1,-g],[g,0,-1],[g,0,1],[-g,0,-1],[-g,0,1]].map(norm);
-  const f=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]].map(t=>t.map(i=>v[i]));
+  return [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]].map(t=>t.map(i=>v[i]));
+})();
+export const ico=(()=>{
   const split=([a,b,c])=>{ const ab=norm(add(a,b)),bc=norm(add(b,c)),ca=norm(add(c,a)); return [[a,ab,ca],[b,bc,ab],[c,ca,bc],[ab,bc,ca]]; };
-  return f.flatMap(split);
+  return gem.flatMap(split);
 })();
 export const rock=(soup,c,r,seed,mat='stone',tone=1)=>{
   const turn=seed*2.4,cs=Math.cos(turn),sn=Math.sin(turn);
@@ -25,10 +27,10 @@ export const box=(soup,c,size,yaw,color,mat='wood',solid=true,taper=1)=>{
   quad(v(-1,-1,1),v(1,-1,1),v(1,1,1),v(-1,1,1),1); quad(v(1,-1,-1),v(-1,-1,-1),v(-1,1,-1),v(1,1,-1),1);
   quad(v(1,-1,1),v(1,-1,-1),v(1,1,-1),v(1,1,1),0.94); quad(v(-1,-1,-1),v(-1,-1,1),v(-1,1,1),v(-1,1,-1),0.94);
 };
-export const pole=(soup,a,b,r1,r2,mat,color,n=7)=>{
+export const pole=(soup,a,b,r1,r2,mat,color,n=7,ends=true)=>{
   const y=norm(sub(b,a)),x=norm(cross(y,Math.abs(y[1])<0.9?[0,1,0]:[1,0,0])),z=cross(x,y),ring=(c,r)=>Array.from({length:n},(_,i)=>{ const t=i/n*6.283; return mad(mad(c,x,Math.cos(t)*r),z,Math.sin(t)*r); });
   const p=ring(a,r1),q=ring(b,r2),face=(u,v,w,out,k)=>{ const good=dot(cross(sub(v,u),sub(w,u)),out)>0; soup.tri(u,good?v:w,good?w:v,mat,shade(color,k)); };
-  for (let i=0;i<n;i++){ const j=(i+1)%n,out=sub(p[i],a),k=0.9+0.2*(i%2); face(p[i],p[j],q[j],out,k); face(p[i],q[j],q[i],out,k); face(a,p[i],p[j],mul(y,-1),0.8); face(b,q[i],q[j],y,1.2); }
+  for (let i=0;i<n;i++){ const j=(i+1)%n,out=sub(p[i],a),k=0.9+0.2*(i%2); face(p[i],p[j],q[j],out,k); face(p[i],q[j],q[i],out,k); if (!ends){ continue; } face(a,p[i],p[j],mul(y,-1),0.8); face(b,q[i],q[j],y,1.2); }
 };
 export const house=(soup,c,w,h,d,yaw,rnd)=>{
   const cs=Math.cos(yaw),sn=Math.sin(yaw),g=(x,y,z)=>[c[0]+x*cs+z*sn,c[1]+y,c[2]-x*sn+z*cs];
@@ -58,14 +60,21 @@ export const stall=(soup,c,yaw,cloth)=>{
   for (let i=0;i<10;i++){ box(soup,g(-1+i*0.22,0.95,(i%3-1)*0.24),[0.18,0.18,0.18],yaw+i,tones[i%4],'wood',false,0.8); }
   box(soup,g(-1.7,0.28,0.1),[0.6,0.56,0.6],yaw+0.2,wood); box(soup,g(1.75,0.22,-0.1),[0.5,0.44,0.7],yaw-0.3,wood);
 };
-export const tree=(soup,c,h,rnd)=>{
-  const ring=(y,r,k,n=7)=>Array.from({length:n},(_,i)=>{ const a=i/n*6.283+k; return [c[0]+Math.cos(a)*r,c[1]+y,c[2]-Math.sin(a)*r]; });
-  const trunk=ring(-0.4,0.16+h*0.012,0),tip=[c[0],c[1]+h*0.9,c[2]];
-  trunk.forEach((p,i)=>soup.tri(p,trunk[(i+1)%7],tip,'bark',[0.25,0.17,0.11]));
-  const green=shade([0.13,0.23,0.13],0.8+rnd()*0.5);
+export const tree=(soup,c,h,rnd,{slim=1,toward=rnd()*6.283,low=1.15}={})=>{
+  const pine=rnd()<0.55,bx=(rnd()-0.5)*0.7,bz=(rnd()-0.5)*0.7,at=t=>[c[0]+bx*t*t,c[1]+h*t,c[2]+bz*t*t],R=(0.09+h*0.011)*slim,thick=t=>R*(1-0.8*t);
+  const bark=shade(pine?[0.37,0.25,0.17]:[0.36,0.32,0.26],0.85+rnd()*0.3),bare=Math.max(low+1.7,h*0.34),cuts=[-0.4/h,0.12,0.4,0.96];
+  for (let k=0;k<3;k++){ pole(soup,at(cuts[k]),at(cuts[k+1]),thick(cuts[k])*(k?1:1.25),thick(cuts[k+1]),'bark',shade(bark,1-0.08*k),7,false); }
+  const green=shade(pine?[0.12,0.22,0.13]:[0.23,0.33,0.12],0.8+rnd()*0.5);
+  const leaves=(q,r,flat,k,shape=ico)=>{ const m=rnd()*9,move=d=>{ const s=r*(1+0.22*noise(d[0]*1.9+m,d[1]*1.9,d[2]*1.9)); return [q[0]+d[0]*s,q[1]+d[1]*s*flat,q[2]+d[2]*s]; }; for (const [a,b,d] of shape){ soup.tri(move(a),move(b),move(d),'wood',shade(green,k*(0.8+0.22*a[1]+0.1*noise(a[0]*7+m,a[1]*7,a[2]*7))),false); } };
+  for (let y=low,k=0;y<bare+0.5;y+=0.36+rnd()*0.12,k++){
+    const a=k<2?toward+(k?0.45:-0.3):toward+k*2.4,l=(0.6+0.13*k)*(0.55+0.45*slim)*(0.9+rnd()*0.3),o=[Math.cos(a),0,-Math.sin(a)],s=at(y/h),m=mad(mad(s,o,l*0.6),[0,1,0],l*0.12),e=mad(mad(s,o,l),[0,1,0],l*0.38);
+    pole(soup,s,m,0.045,0.036,'bark',bark,4,false); pole(soup,m,e,0.036,0.012,'bark',bark,4,false); if (y>low+1.2){ leaves(e,0.24+0.1*slim,0.7,1.1,gem); }
+  }
+  const wide=(0.75+h*0.13)*(0.35+0.65*slim);
+  if (!pine){ for (let k=0;k<4;k++){ const t=(bare+(h-bare)*(0.32+0.21*k))/h,a=k*2.4+toward,o=k<3?wide*0.5:0,q=at(t); leaves([q[0]+Math.cos(a)*o,q[1],q[2]-Math.sin(a)*o],wide*(k<3?0.95:0.85),0.72,0.9+0.07*k); } return; }
   for (let k=0;k<5;k++){
-    const y=h*(0.2+k*0.155),r=h*0.21*(1-k*0.17),a=ring(y,r,k+rnd()),t=[c[0],c[1]+y+h*0.27,c[2]],u=[c[0],c[1]+y+h*0.05,c[2]];
-    a.forEach((p,i)=>{ const q=a[(i+1)%7],s=0.8+0.12*k+(i%2)*0.12; soup.tri(p,q,t,'wood',shade(green,s),false); soup.tri(q,p,u,'wood',shade(green,0.5),false); });
+    const y=bare+(h-bare)*k*0.19,r=wide*(1.05-k*0.18),q=at(y/h),t=at(Math.min(1.02,(y+(h-bare)*0.34)/h)),u=mad(q,[0,1,0],0.25),ring=Array.from({length:9},(_,i)=>{ const a=i/9*6.283+k,s=r*(i%2?1:0.8); return [q[0]+Math.cos(a)*s,q[1]-(i%2?0.22:0),q[2]-Math.sin(a)*s]; });
+    ring.forEach((p,i)=>{ const n=ring[(i+1)%9],s=0.8+0.1*k+(i%2)*0.12; soup.tri(p,n,t,'wood',shade(green,s),false); soup.tri(n,p,u,'wood',shade(green,0.5),false); });
   }
 };
 export const bench=(soup,c,yaw)=>{

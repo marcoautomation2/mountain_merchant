@@ -11,6 +11,8 @@ You need a desktop browser, a keyboard and a mouse.
 - `A` and `D`: left foot and right foot.
 - Left and right mouse button: left arm and right arm.
 - Hold, look at the place to reach, release. A short press goes back, a long press goes far ahead.
+- To walk, alternate `A` and `D` at a steady pace: a quarter to a third of a second each is a brisk walk, slower presses walk slower.
+- Low branches, trunks, thick grass and roots can be held.
 - Both feet together: hold briefly to lower the stance and keep walking low, hold longer to sit, tap to stand up.
 - Both feet together, tap while standing: jump.
 - Both hands holding close together: hold both mouse buttons to pull the head up to the hands, tap to let go.

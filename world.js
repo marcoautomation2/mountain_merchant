@@ -1,7 +1,7 @@
 import {mul,mad,mix,clamp,smooth,random,noise} from './vec.js';
 import {Soup} from './soup.js';
 import {palette,shade,rock,box,pole,house,stall,tree,bench,log} from './props.js';
-import {valley} from './land.js';
+import {valley,roads,along} from './land.js';
 export const friction={paving:0.95,stone:0.95,dirt:0.85,grass:0.75,scree:0.6,wet:0.6,wood:0.9,wall:0.8,bark:0.9,tuft:0.85,cloth:0.7};
 export const grab={bark:700,tuft:520,grass:240};
 const degrees=Math.PI/180;
@@ -145,32 +145,33 @@ export const makeWorld=()=>{
     }
   }
   const clumps=[],tuft=(s,x,r)=>{ const c=trail(s,x); rock(soup,[c[0],c[1]+r*0.25,c[2]],[r,r*0.9,r],seed++,'tuft'); clumps.push([...c,r]); };
-  const sapling=(s,x,h)=>{ const c=trail(s,x),t=[c[0]+(rnd()-0.5)*0.15,c[1]+h,c[2]]; pole(soup,[c[0],c[1]-0.3,c[2]],t,0.055,0.035,'bark',[0.36,0.27,0.18]); for (let k=0;k<3;k++){ const y=t[1]-0.35+k*0.3,r=0.55-k*0.14,g=shade([0.24,0.35,0.15],0.8+rnd()*0.4),ring=Array.from({length:7},(_,i)=>{ const a=i/7*6.283+k; return [t[0]+Math.cos(a)*r,y+(i%2)*0.08,t[2]-Math.sin(a)*r]; }); ring.forEach((p,i)=>{ const q=ring[(i+1)%7]; soup.tri(p,q,[t[0],y+0.42,t[2]],'bark',shade(g,0.9+0.2*(i%2)),false); soup.tri(q,p,[t[0],y+0.05,t[2]],'bark',shade(g,0.55),false); }); } };
+  const sapling=(s,x)=>tree(soup,trail(s,x),5+rnd()*2.5,rnd,{slim:0.35,low:0.55});
   const root=(s,x,l)=>{ let a=trail(s,x); for (let k=0;k<4;k++){ const b=trail(s+(k+1)*l/4,x+(rnd()-0.5)*0.3); pole(soup,mad(a,[0,1,0],k%2?0.05:-0.02),mad(b,[0,1,0],k%2?-0.02:0.05),0.045,0.04,'bark',[0.33,0.23,0.15]); a=b; } };
   for (const [s0,s1,w] of [[101.1,106.1,2.7],[129.7,134.5,2.4]]){
     for (let s=s0;s<s1;s+=0.21){
       for (let k=0;k<2;k++){ const x=(k?0.5:-0.5)+(rnd()-0.5)*0.9,r=0.075+rnd()*0.05,c=trail(s+rnd()*0.1,x); rock(soup,[c[0],c[1]+0.01,c[2]],[r*1.5,r,r*1.2],seed++,'stone',1.1); }
       tuft(s+rnd()*0.1,-w*(0.45+0.5*rnd()),0.09+rnd()*0.05); if (rnd()<0.6){ tuft(s,-w*(0.45+0.5*rnd()),0.08+rnd()*0.05); }
     }
-    for (let s=s0;s<s1-0.9;s+=0.42){ root(s,w*(0.5+0.4*rnd()),0.9); if (rnd()<0.5){ sapling(s+0.2,w*(0.45+0.5*rnd()),1.3+rnd()*0.8); } }
+    for (let s=s0;s<s1-0.9;s+=0.42){ root(s,w*(0.5+0.4*rnd()),0.9); if (rnd()<0.5){ sapling(s+0.2,w*(0.45+0.5*rnd())); } }
   }
-  for (let s=111;s<119.4;s+=0.55){ tuft(s,0.35+rnd()*0.5,0.1+rnd()*0.05); tuft(s+0.25,-0.5+rnd()*0.7,0.08+rnd()*0.05); if (Math.round(s/0.55)%2){ sapling(s,0.55+rnd()*0.2,1.6+rnd()*0.6); } }
+  for (let s=111;s<119.4;s+=0.55){ tuft(s,0.35+rnd()*0.5,0.1+rnd()*0.05); tuft(s+0.25,-0.5+rnd()*0.7,0.08+rnd()*0.05); if (Math.round(s/0.55)%2){ sapling(s,0.55+rnd()*0.2); } }
   const span=(x,y,r1,r2,s0,s1)=>pole(soup,[centre(s0)+x,y,-s0],[centre(s1)+x,y+0.08,-s1],r1,r2,'bark',[0.35,0.26,0.18],10);
   span(-0.1,19.16,0.21,0.17,121.7,127.9); span(0.42,20.05,0.075,0.05,122,127.7);
   for (const s of [122,127.7]){ const c=trail(s,0.42); pole(soup,mad(c,[0,1,0],-0.3),[c[0],20.14,c[2]],0.06,0.05,'bark',[0.35,0.26,0.18]); }
   for (let i=0;i<120;i++){ const s=137+rnd()*22,w=at(s).w,r=0.05+rnd()*rnd()*0.3; place(s,(rnd()*2-1)*w*1.1,[r*(1+rnd()*0.6),r*0.7,r],0.4); }
   const trees=[],early=new Soup(); early.pos=[...soup.pos]; early.mat=[...soup.mat]; early.solid=[...soup.solid]; early.build();
+  const v=valley(soup,rnd,at,centre);
   for (let i=0;i<520 && trees.length<230;i++){
-    const s=-30+rnd()*245,k=at(s),side=rnd()<0.5?-1:1,x=centre(s)+side*(k.w+3+rnd()*30),y=early.supports(x,-s).at(-1);
-    if (!y || y.n[1]<0.62){ continue; }
-    trees.push([x,y.y,-s]); tree(soup,[x,y.y,-s],4+rnd()*6,rnd);
+    const s=-30+rnd()*245,k=at(s),side=rnd()<0.5?-1:1,x=centre(s)+side*(k.w+(s>70&&s<137?3:1.1)+rnd()*rnd()*34),y=early.supports(x,-s).at(-1);
+    if (!y || v.ground(x,-s)>y.y || y.n[1]<0.62 || y.mat!=='grass' || trees.some(t=>Math.hypot(t[0]-x,t[2]+s)<2.4) || roads.some(r=>along(r,x,-s).d<r.w+0.9)){ continue; }
+    trees.push([x,y.y,-s]); tree(soup,[x,y.y,-s],9+rnd()*5,rnd,{toward:side>0?Math.PI:0});
   }
   const tufts=[];
   for (let i=0;i<13000 && tufts.length<6000;i++){
     const s=-14+rnd()*208,k=at(s),x=centre(s)+(rnd()<0.5?-1:1)*(k.w*(k.bank||k.mat==='slab'?rnd():0.86+0.14*rnd())+rnd()*rnd()*9),h=early.supports(x,-s).at(-1);
     if (h && h.mat==='grass'){ tufts.push([x,h.y,-s,rnd()]); }
   }
-  const v=valley(soup,rnd,at,centre),people=[...folk.map(p=>({...p,at:trail(p.s,p.x)})),...v.folk]; soup.build();
+  const people=[...folk.map(p=>({...p,at:trail(p.s,p.x)})),...v.folk]; soup.build();
   for (const p of people){ p.home=p.at=[p.at[0],soup.supports(p.at[0],p.at[2]).at(-1).y,p.at[2]]; }
   return {soup,tufts:[...tufts,...v.tufts],clumps,folk:people,rests:[...rests,...v.rests],signs:v.signs,water:{y:3.78,s0:49.9,s1:57.1}};
 };

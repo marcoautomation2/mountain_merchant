@@ -29,7 +29,7 @@ export const rivers=[
   river(1.0,[[-9,-4.2,-53],[-25,-4.45,-51],[-51,-4.8,-46],[-72,-5.2,-36],[-97.5,-5.75,-37]])
 ];
 const spans=[[0,2],[3,0],[5,0],[6,0]];
-const along=(line,x,z)=>{
+export const along=(line,x,z)=>{
   let best={d:1e9}; const p=line.pts;
   for (const i of line.near(x,z)){ const a=p[i],b=p[i+1],ex=b[0]-a[0],ez=b[2]-a[2],t=clamp(((x-a[0])*ex+(z-a[2])*ez)/(ex*ex+ez*ez),0,1),d=Math.hypot(a[0]+ex*t-x,a[2]+ez*t-z); if (d<best.d){ best={d,y:mix(a[1],b[1],t),i:i+t}; } }
   return best;
@@ -91,8 +91,9 @@ export const valley=(soup,rnd,passAt,centre)=>{
     const s=spot(c,2.7,0.4,0.2,1,turn+4); signs.push({p:s,to:roads.filter(r=>r.from===id||r.to===id).map(r=>{ const k=r.from===id?6:r.pts.length-7; return {text:names[r.from===id?r.to:r.from],at:r.pts[k]}; })});
   }
   for (const [i,k] of [[1,30],[2,40],[3,55],[4,62],[5,48],[6,58],[7,42]]){ const p=roads[i].pts[k],q=roads[i].pts[k+1],d=norm(flat(sub(q,p))),n=[d[2],0,-d[0]],w=roads[i].w+0.75,s=height(p[0]+n[0]*(w+1.5),p[2]+n[2]*(w+1.5)).y>height(p[0]-n[0]*(w+1.5),p[2]-n[2]*(w+1.5)).y?1:-1,x=p[0]+n[0]*s*w,z=p[2]+n[2]*s*w; rest(x,ground(x,z),z,Math.atan2(n[0]*s,n[2]*s),log); }
-  const trees=[],tufts=[]; for (let i=0;i<6000 && trees.length<330;i++){ const x=-200+rnd()*192,z=-228+rnd()*280,h=height(x,z); if (h.mat!=='grass' || h.y>30 || x>-24&&z<-26&&z>-150 || Math.hypot(x,z+4)<24 || Math.hypot(x,z+179)<24 || noise(x*0.05,9,z*0.05)<-0.1 || !free(x,z,2.6,2) || Object.values(places).some(p=>Math.hypot(p[0]-x,p[2]-z)<15) || rests.some(p=>Math.hypot(p.p[0]-x,p.p[2]-z)<3) || trees.some(t=>Math.hypot(t[0]-x,t[2]-z)<2.6)){ continue; } trees.push([x,h.y,z]); tree(soup,[x,h.y,z],3.5+rnd()*6,rnd); }
+  const trees=[],tufts=[]; for (const r of roads){ for (let i=8,s=1;i<r.pts.length-8;i+=5){ const a=r.pts[i],b=r.pts[i+3],d=norm(flat(sub(b,a))),n=[d[2]*s,0,-d[0]*s],o=r.w+1.05,x=a[0]+n[0]*o,z=a[2]+n[2]*o; if (Math.abs(b[1]-a[1])/dist(flat(a),flat(b))<0.12 || height(x,z).mat!=='grass' || !free(x,z,0.6,1.5) || rests.some(p=>Math.hypot(p.p[0]-x,p.p[2]-z)<3)){ continue; } s=-s; trees.push([x,ground(x,z),z]); tree(soup,[x,ground(x,z),z],9+rnd()*4,rnd,{toward:Math.atan2(n[2],-n[0])}); } } const beside=trees.length;
+  for (let i=0;i<6000 && trees.length<330+beside;i++){ const x=-200+rnd()*192,z=-228+rnd()*280,h=height(x,z); if (h.mat!=='grass' || h.y>30 || x>-24&&z<-26&&z>-150 || Math.hypot(x,z+4)<24 || Math.hypot(x,z+179)<24 || noise(x*0.05,9,z*0.05)<-0.1 || !free(x,z,2.6,2) || Object.values(places).some(p=>Math.hypot(p[0]-x,p[2]-z)<15) || rests.some(p=>Math.hypot(p.p[0]-x,p.p[2]-z)<3) || trees.some(t=>Math.hypot(t[0]-x,t[2]-z)<2.6)){ continue; } trees.push([x,h.y,z]); tree(soup,[x,h.y,z],9+rnd()*5,rnd); }
   for (const r of roads){ for (const p of r.pts){ for (let k=0;k<9;k++){ const x=p[0]+(rnd()*2-1)*7,z=p[2]+(rnd()*2-1)*7,h=height(x,z); if (h.mat==='grass'){ tufts.push([x,h.y,z,rnd()]); } } } }
   signs.push({p:[-2.6,ground(-2.6,-22.6),-22.6],to:[{text:'Upper village, high pass',at:[0,0,-30]},{text:names.mill,at:[-14,0,-25]}]},{p:[-1.9,0,15],to:[{text:names.fishers,at:[-18,0,14]}]},{p:[-3.4,23.9,-164.6],to:[{text:names.bridge,at:[-20,0,-158]},{text:'Lower village, high pass',at:[0,0,-150]}]});
-  return {rests,folk,signs,tufts};
+  return {rests,folk,signs,tufts,ground};
 };
