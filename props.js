@@ -1,0 +1,78 @@
+import {add,sub,mul,mad,cross,dot,norm,clamp,noise} from './vec.js';
+export const palette={grass:[0.33,0.40,0.19],dirt:[0.43,0.33,0.23],scree:[0.47,0.44,0.40],stone:[0.50,0.48,0.45],wet:[0.24,0.25,0.25],cliff:[0.52,0.49,0.45]};
+export const shade=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
+export const ico=(()=>{
+  const g=(1+Math.sqrt(5))/2,v=[[-1,g,0],[1,g,0],[-1,-g,0],[1,-g,0],[0,-1,g],[0,1,g],[0,-1,-g],[0,1,-g],[g,0,-1],[g,0,1],[-g,0,-1],[-g,0,1]].map(norm);
+  const f=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]].map(t=>t.map(i=>v[i]));
+  const split=([a,b,c])=>{ const ab=norm(add(a,b)),bc=norm(add(b,c)),ca=norm(add(c,a)); return [[a,ab,ca],[b,bc,ab],[c,ca,bc],[ab,bc,ca]]; };
+  return f.flatMap(split);
+})();
+export const rock=(soup,c,r,seed,mat='stone',tone=1)=>{
+  const turn=seed*2.4,cs=Math.cos(turn),sn=Math.sin(turn);
+  const move=d=>{
+    const k=1+0.2*noise(d[0]*1.7+seed*7,d[1]*1.7,d[2]*1.7),x=d[0]*k*r[0],y=clamp(d[1]*k,-1,0.62+0.05*d[0])*r[1],z=d[2]*k*r[2];
+    return [c[0]+x*cs+z*sn,c[1]+y,c[2]-x*sn+z*cs];
+  };
+  const base=shade(palette[{wet:'scree',tuft:'grass'}[mat]||'stone'],tone*(0.92+0.2*(seed*0.618%1)));
+  for (const [a,b,d] of ico){ soup.tri(move(a),move(b),move(d),mat,shade(base,1+0.08*noise(a[0]*9+seed,a[1]*9,a[2]*9))); }
+};
+export const box=(soup,c,size,yaw,color,mat='wood',solid=true,taper=1)=>{
+  const cs=Math.cos(yaw),sn=Math.sin(yaw),v=(x,y,z)=>{
+    const k=y>0?taper:1,a=x*size[0]/2*k,b=z*size[2]/2*k; return [c[0]+a*cs+b*sn,c[1]+y*size[1]/2,c[2]-a*sn+b*cs];
+  };
+  const quad=(a,b,d,e,k)=>{ soup.tri(a,b,d,mat,shade(color,k),solid); soup.tri(a,d,e,mat,shade(color,k),solid); };
+  quad(v(-1,1,1),v(1,1,1),v(1,1,-1),v(-1,1,-1),1.06); quad(v(-1,-1,-1),v(1,-1,-1),v(1,-1,1),v(-1,-1,1),0.8);
+  quad(v(-1,-1,1),v(1,-1,1),v(1,1,1),v(-1,1,1),1); quad(v(1,-1,-1),v(-1,-1,-1),v(-1,1,-1),v(1,1,-1),1);
+  quad(v(1,-1,1),v(1,-1,-1),v(1,1,-1),v(1,1,1),0.94); quad(v(-1,-1,-1),v(-1,-1,1),v(-1,1,1),v(-1,1,-1),0.94);
+};
+export const pole=(soup,a,b,r1,r2,mat,color,n=7)=>{
+  const y=norm(sub(b,a)),x=norm(cross(y,Math.abs(y[1])<0.9?[0,1,0]:[1,0,0])),z=cross(x,y),ring=(c,r)=>Array.from({length:n},(_,i)=>{ const t=i/n*6.283; return mad(mad(c,x,Math.cos(t)*r),z,Math.sin(t)*r); });
+  const p=ring(a,r1),q=ring(b,r2),face=(u,v,w,out,k)=>{ const good=dot(cross(sub(v,u),sub(w,u)),out)>0; soup.tri(u,good?v:w,good?w:v,mat,shade(color,k)); };
+  for (let i=0;i<n;i++){ const j=(i+1)%n,out=sub(p[i],a),k=0.9+0.2*(i%2); face(p[i],p[j],q[j],out,k); face(p[i],q[j],q[i],out,k); face(a,p[i],p[j],mul(y,-1),0.8); face(b,q[i],q[j],y,1.2); }
+};
+export const house=(soup,c,w,h,d,yaw,rnd)=>{
+  const cs=Math.cos(yaw),sn=Math.sin(yaw),g=(x,y,z)=>[c[0]+x*cs+z*sn,c[1]+y,c[2]-x*sn+z*cs];
+  const plaster=shade([0.74,0.67,0.54],0.88+rnd()*0.2),timber=[0.24,0.16,0.10],stone=[0.47,0.45,0.41];
+  box(soup,g(0,0.2,0),[w+0.2,1.6,d+0.2],yaw,stone,'wall');
+  box(soup,g(0,0.6+h/2,0),[w,h,d],yaw,plaster,'wall');
+  const top=0.6+h,ridge=top+d*0.42,o=0.45,tile=shade([0.40,0.20,0.13],0.85+rnd()*0.3);
+  const tri=(a,b,e,k,m)=>soup.tri(a,b,e,'wood',shade(k,m));
+  const e1=g(-w/2-o,top-0.18,d/2+o),e2=g(w/2+o,top-0.18,d/2+o),e3=g(w/2+o,top-0.18,-d/2-o),e4=g(-w/2-o,top-0.18,-d/2-o),r1=g(-w/2-o,ridge,0),r2=g(w/2+o,ridge,0);
+  tri(e1,e2,r2,tile,1); tri(e1,r2,r1,tile,1); tri(e3,e4,r1,tile,0.8); tri(e3,r1,r2,tile,0.8);
+  tri(e2,e1,e4,timber,0.8); tri(e2,e4,e3,timber,0.8); tri(e2,e3,r2,plaster,0.9); tri(e4,e1,r1,plaster,0.9);
+  for (const x of [-1,-0.33,0.33,1]){ box(soup,g(x*(w/2-0.08),0.6+h/2,d/2+0.02),[0.16,h,0.08],yaw,timber,'wood',false); }
+  for (const y of [1.05,0.6+h*0.62,top-0.2]){ box(soup,g(0,y,d/2+0.02),[w,0.14,0.07],yaw,timber,'wood',false); }
+  box(soup,g(0,1.35,d/2+0.09),[0.95,1.9,0.1],yaw,[0.30,0.17,0.09],'wood',false);
+  for (const x of [-w*0.33,w*0.33]){ box(soup,g(x,2.1,d/2+0.04),[0.7,0.75,0.08],yaw,[0.10,0.11,0.13],'wood',false); box(soup,g(x,1.68,d/2+0.12),[0.9,0.08,0.2],yaw,timber,'wood',false); }
+};
+export const stall=(soup,c,yaw,cloth)=>{
+  const cs=Math.cos(yaw),sn=Math.sin(yaw),g=(x,y,z)=>[c[0]+x*cs+z*sn,c[1]+y,c[2]-x*sn+z*cs],wood=[0.42,0.28,0.17];
+  box(soup,g(0,0.82,0),[2.4,0.08,0.9],yaw,wood);
+  for (const [x,z] of [[-1.1,-0.35],[1.1,-0.35],[-1.1,0.35],[1.1,0.35]]){ box(soup,g(x,0.4,z),[0.09,0.8,0.09],yaw,wood); }
+  for (const x of [-1.15,1.15]){ box(soup,g(x,1.25,-0.42),[0.08,2.5,0.08],yaw,wood); box(soup,g(x,1.1,0.55),[0.07,2.2,0.07],yaw,wood); }
+  for (let i=0;i<8;i++){
+    const a=-1.3+i*0.325,b=a+0.325,k=i%2?cloth:[0.80,0.74,0.62];
+    for (const [p,q,r] of [[g(a,2.5,-0.6),g(a,2.15,0.8),g(b,2.15,0.8)],[g(a,2.5,-0.6),g(b,2.15,0.8),g(b,2.5,-0.6)]]){ soup.tri(p,q,r,'wood',k,false); soup.tri(p,r,q,'wood',shade(k,0.7),false); }
+  }
+  const tones=[[0.86,0.72,0.35],[0.80,0.80,0.78],[0.36,0.44,0.62],[0.35,0.34,0.36]];
+  for (let i=0;i<10;i++){ box(soup,g(-1+i*0.22,0.95,(i%3-1)*0.24),[0.18,0.18,0.18],yaw+i,tones[i%4],'wood',false,0.8); }
+  box(soup,g(-1.7,0.28,0.1),[0.6,0.56,0.6],yaw+0.2,wood); box(soup,g(1.75,0.22,-0.1),[0.5,0.44,0.7],yaw-0.3,wood);
+};
+export const tree=(soup,c,h,rnd)=>{
+  const ring=(y,r,k,n=7)=>Array.from({length:n},(_,i)=>{ const a=i/n*6.283+k; return [c[0]+Math.cos(a)*r,c[1]+y,c[2]-Math.sin(a)*r]; });
+  const trunk=ring(-0.4,0.16+h*0.012,0),tip=[c[0],c[1]+h*0.9,c[2]];
+  trunk.forEach((p,i)=>soup.tri(p,trunk[(i+1)%7],tip,'bark',[0.25,0.17,0.11]));
+  const green=shade([0.13,0.23,0.13],0.8+rnd()*0.5);
+  for (let k=0;k<5;k++){
+    const y=h*(0.2+k*0.155),r=h*0.21*(1-k*0.17),a=ring(y,r,k+rnd()),t=[c[0],c[1]+y+h*0.27,c[2]],u=[c[0],c[1]+y+h*0.05,c[2]];
+    a.forEach((p,i)=>{ const q=a[(i+1)%7],s=0.8+0.12*k+(i%2)*0.12; soup.tri(p,q,t,'wood',shade(green,s),false); soup.tri(q,p,u,'wood',shade(green,0.5),false); });
+  }
+};
+export const bench=(soup,c,yaw)=>{
+  const at=(k,y)=>[c[0]+Math.cos(yaw)*k,c[1]+y,c[2]-Math.sin(yaw)*k],wood=[0.40,0.27,0.17];
+  box(soup,at(0,0.44),[1.5,0.06,0.4],yaw,wood); for (const k of [-0.6,0.6]){ box(soup,at(k,0.2),[0.1,0.44,0.34],yaw,mul(wood,0.8)); }
+};
+export const log=(soup,c,yaw)=>{
+  const f=[Math.cos(yaw),0,-Math.sin(yaw)],at=(k,y)=>[c[0]+f[0]*k,c[1]+y,c[2]+f[2]*k];
+  pole(soup,at(-0.75,0.19),at(0.75,0.19),0.215,0.2,'bark',[0.34,0.25,0.17],12); box(soup,at(0,0.39),[1.46,0.06,0.33],yaw,[0.66,0.50,0.31]);
+};

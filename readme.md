@@ -1,7 +1,8 @@
 # Mountain merchant
 
 A rough prototype of a first person walking and climbing game.
-You are a poor merchant in 1600 and carry goods between two mountain villages.
+You are a poor merchant in 1600 and carry goods between six mountain villages.
+The roads of the valley are easy; the pass between the lower village and the upper village is hard.
 
 Play: https://marcoautomation2.github.io/mountain_merchant/
 
@@ -12,18 +13,23 @@ You need a desktop browser, a keyboard and a mouse.
 - Hold, look at the place to reach, release. A short press goes back, a long press goes far ahead.
 - Both feet together: hold briefly to lower the stance and keep walking low, hold longer to sit, tap to stand up.
 - Both feet together, tap while standing: jump.
+- Both hands holding close together: hold both mouse buttons to pull the head up to the hands, tap to let go.
+- Benches and logs with a banner: sit there to save the place. After a hard fall you start again from the last saved place.
 - Sitting: tap a mouse button to put that hand behind you, hold both feet to slide the hips.
 - Trading: a bubble shows what a villager gives and what the villager wants. Reach for the offered hand to agree.
-- `V`: small side view (right side, left side, off).
+- `V`: small side view (right side, left side, off). `M`: map. `R`: back to the last saved place.
 
 ## Files
 
 - `vec.js`: vectors and noise.
 - `soup.js`: the triangles of the world, with ray, nearest point and column queries.
-- `world.js`: builds the mountain, the trail and the villages.
+- `world.js`: builds the pass, its two villages and the lists of villagers, signs and resting places.
+- `land.js`: builds the valley: roads, rivers, bridges and four villages.
+- `props.js`: rocks, houses, trees, benches and logs.
 - `body.js`: the simulation of the body. It has no graphics.
 - `view.js`: the drawing, with three.js.
-- `folk.js`: the villagers and their bubbles.
+- `people.js`: how the villagers step aside and step closer. It has no graphics.
+- `folk.js`: the drawing of the villagers and their bubbles.
 - `game.js`: input, trading and the main loop.
 
 To run the game from a copy of this folder, serve the folder with any local web server and open `index.html`.

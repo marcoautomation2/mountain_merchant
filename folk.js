@@ -6,6 +6,8 @@ const icons={
   cloth(c){ for (const [y,f] of [[24,'#7d2f2a'],[0,'#a8443a'],[-24,'#c25a4c']]){ c.beginPath(); c.roundRect(-52,y-12,104,24,12); c.fillStyle=f; c.fill(); c.stroke(); disc(c,'#e8b9a8',40,y,8,10); disc(c,f,40,y,3,4); } },
   salt(c){ shape(c,'#c9b48c',[[-40,44],[-50,6],[-30,-18],[30,-18],[50,6],[40,44]]); disc(c,'#ffffff',0,-20,32,12); shape(c,'#ffffff',[[-26,-22],[-6,-46],[4,-34],[14,-42],[26,-22]]); },
   nails(c){ for (const [x,a] of [[-30,-0.35],[2,0.05],[32,0.4]]){ c.save(); c.translate(x,0); c.rotate(a); shape(c,'#8d949b',[[-7,-34],[7,-34],[1,44],[-1,44]]); shape(c,'#b9c0c6',[[-17,-44],[17,-44],[17,-33],[-17,-33]]); c.restore(); } },
+  fish(c){ shape(c,'#7f9fb0',[[24,0],[56,-26],[50,0],[56,26]]); disc(c,'#9dbccb',-10,0,44,22); disc(c,'#ffffff',-34,-5,6); disc(c,ink,-34,-5,2); c.beginPath(); c.arc(-46,0,24,-0.8,0.8); c.stroke(); },
+  bread(c){ disc(c,'#b9752e',0,8,54,30); disc(c,'#d99a4a',0,2,54,27); for (const x of [-24,0,24]){ c.beginPath(); c.moveTo(x-9,-14); c.lineTo(x+9,14); c.stroke(); } },
   coins(c,n){ disc(c,'#c08a1c',0,8,48); disc(c,'#f2c84b',0,0,48); c.beginPath(); c.arc(0,0,38,0,7); c.stroke(); c.fillStyle=ink; c.font='bold 50px Georgia,serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(n,0,3); }
 };
 export const drawDeal=(canvas,p,can)=>{
@@ -25,14 +27,14 @@ export class Folk{
       mesh(new T.CylinderGeometry(0.05,0.055,0.12,14),cloth(skin,0.04),0,1.48,0); mesh(ball,cloth(skin,0.04),0,1.62,0,0.09,0.117,0.105); mesh(ball,cloth(skin,0.04),0,1.61,-0.108,0.016,0.024,0.018); for (const s of [-1,1]){ mesh(ball,cloth([0.12,0.09,0.07],0.01),s*0.034,1.64,-0.094,0.011,0.013,0.01); }
       if (p.skirt){ mesh(ball,cloth([0.92,0.89,0.82],0.1),0,1.665,0.022,0.112,0.12,0.115); mesh(new T.PlaneGeometry(0.26,0.72,4,8),cloth([0.88,0.85,0.77],0.1,{side:T.DoubleSide}),0,0.63,-0.215).rotation.x=0.13; }
       else { mesh(ball,cloth([0.27,0.19,0.12],0.1),0,1.55,-0.05,0.07,0.085,0.065); mesh(new T.CylinderGeometry(0.19,0.21,0.014,26),cloth([0.2,0.17,0.14],0.1),0,1.69,0); mesh(new T.CylinderGeometry(0.085,0.112,0.13,22),cloth([0.2,0.17,0.14],0.1),0,1.755,0); }
-      g.position.set(...p.at); scene.add(g,arms);
-      const canvas=document.createElement('canvas'); canvas.width=384; canvas.height=224; const map=new T.CanvasTexture(canvas); map.encoding=T.sRGBEncoding; const bubble=new T.Sprite(new T.SpriteMaterial({map,fog:false,toneMapped:false})); bubble.scale.set(0.96,0.56,1); bubble.position.set(p.at[0],p.at[1]+2.2,p.at[2]); scene.add(bubble);
+      scene.add(g,arms);
+      const canvas=document.createElement('canvas'); canvas.width=384; canvas.height=224; const map=new T.CanvasTexture(canvas); map.encoding=T.sRGBEncoding; const bubble=new T.Sprite(new T.SpriteMaterial({map,fog:false,toneMapped:false})); bubble.scale.set(0.96,0.56,1); scene.add(bubble);
       p.yaw=p.at[0]>0?Math.PI/2:-Math.PI/2; p.body={g,arms,bubble,canvas,map,arm:[-1,1].map(side=>({side,at:null,a:new Tube(arms,0.056,0.045,coat),b:new Tube(arms,0.045,0.034,coat),end:arms.add(makeHand(side))&&arms.children.at(-1)}))};
     }
   }
   frame(b,dt,seat){
     for (const p of this.list){
-      const {g,arms,bubble,canvas,map,arm}=p.body,to=sub(b.c,p.at),far=len(flat(to)); g.visible=arms.visible=far<60; bubble.visible=p.open && far<26; if (!g.visible){ continue; }
+      const {g,arms,bubble,canvas,map,arm}=p.body,to=sub(b.c,p.at),far=len(flat(to)); g.visible=arms.visible=far<60; bubble.visible=p.open && far<26; if (!g.visible){ continue; } g.position.set(...p.at); bubble.position.set(p.at[0],p.at[1]+2.2,p.at[2]);
       if (p.open && p.drawn!==p.can){ drawDeal(canvas,p,p.can); map.needsUpdate=true; p.drawn=p.can; }
       const held=b.limbs.find(l=>l.offer===p.offer),mine=held||b.limbs.find(l=>l.hand && l.swing?.to.offer===p.offer)||b.limbs.find(l=>l.hand && l.press!==null),out=held||b.offers.includes(p.offer);
       if (far<7){ p.yaw=wrap(p.yaw+wrap(yawOf(flat(to))-p.yaw)*(1-Math.exp(-dt*4))); } g.rotation.y=p.yaw; const f=forward(p.yaw),r=right(p.yaw);
