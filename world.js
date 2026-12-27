@@ -1,7 +1,8 @@
-import {mul,mad,mix,clamp,smooth,random,noise} from './vec.js';
+import {mad,mix,clamp,smooth,random,noise} from './vec.js';
 import {Soup} from './soup.js';
-import {palette,shade,rock,box,pole,house,stall,tree,bench,log} from './props.js';
-import {valley,roads,along} from './land.js';
+import {palette,shade,rock,box,house,stall,tree,bench,log} from './props.js';
+import {profile,stones,boulders,holds,wall,scramble,traverse,bridge} from './obstacles.js';
+import {valley,roads,along,rivers,towns} from './land.js';
 export const friction={paving:0.95,stone:0.95,dirt:0.85,grass:0.75,scree:0.6,wet:0.6,wood:0.9,wall:0.8,bark:0.9,tuft:0.85,cloth:0.7};
 export const grab={bark:700,tuft:520,grass:240};
 const degrees=Math.PI/180;
@@ -52,11 +53,7 @@ const keys=[
   {s:194,y:24,w:7,inner:32,outer:30,rough:0.03,mat:'dirt'},
   {s:222,y:25,w:7,inner:32,outer:30,rough:0.10,mat:'grass'},
 ];
-const at=s=>{
-  let i=keys.findIndex(k=>k.s>=s); i=clamp(i,1,keys.length-1);
-  const a=keys[i-1],b=keys[i],t=clamp((s-a.s)/(b.s-a.s),0,1),e=t*t*(3-2*t),m=f=>mix(a[f]||0,b[f]||0,e);
-  return {s,y:mix(a.y,b.y,t),w:m('w'),inner:m('inner'),outer:m('outer'),rough:m('rough'),bank:Math.tan(m('bank')*degrees),mat:t<0.5?a.mat:b.mat};
-};
+const at=profile(keys);
 export const centre=s=>2.6*Math.sin(s*0.047)*smooth(16,40,s)*(1-smooth(146,166,s));
 export const trail=(s,x=0)=>{ const k=at(s); return [centre(s)+x,k.y+clamp(x,-k.w,k.w)*k.bank,-s]; };
 const ground=(mat,k,s)=>{ const e=k+0.25*noise(k*2,s*0.7,3); return mat!=='slab'?mat:e<-0.36?'grass':e>0.38?'dirt':'stone'; };
@@ -118,46 +115,16 @@ export const makeWorld=()=>{
   const rests=[{p:[2.38,0,-3],yaw:Math.PI/2},{p:[-2.5,24,-173],yaw:-Math.PI/2}];
   for (const s of [47.6,73.6,93.6,98.8,107.9,120.9,128.1,136.4,163.2]){ const x=at(s).w-0.42,c=trail(s,x); log(soup,c,Math.PI/2); rests.push({p:[c[0]-0.4,c[1],c[2]],yaw:Math.PI/2,look:0.5}); }
   village(-13,20,0,[0.60,0.16,0.12]); village(166,192,24,[0.16,0.27,0.45]);
-  let seed=1; const floor=(x,z)=>soupHeight(x,z),soupHeight=(x,z)=>trail(-z,x-centre(-z))[1];
-  const place=(s,x,r,sink=0.35,mat='stone')=>{ const c=trail(s,x); if (rests.some(p=>Math.hypot(p.p[0]+0.2-c[0],p.p[2]-c[2])<0.95+r[0])){ return; } rock(soup,[c[0],floor(c[0],c[2])+r[1]*(0.62-1)*sink+r[1]*0.1,c[2]],r,seed++,mat); };
+  const seeds={next:1},clumps=[],f={at,ground:trail,put:(s,x,y,on=0)=>[centre(s)+x,y,-s-on],kit:{soup,rnd,seeds,clumps}},floor=(x,z)=>soupHeight(x,z),soupHeight=(x,z)=>trail(-z,x-centre(-z))[1];
+  const place=(s,x,r,sink=0.35,mat='stone')=>{ const c=trail(s,x); if (rests.some(p=>Math.hypot(p.p[0]+0.2-c[0],p.p[2]-c[2])<0.95+r[0])){ return; } rock(soup,[c[0],floor(c[0],c[2])+r[1]*(0.62-1)*sink+r[1]*0.1,c[2]],r,seeds.next++,mat); };
   for (let i=0;i<70;i++){ const s=27+rnd()*21,w=at(s).w,r=0.07+rnd()*rnd()*0.28; place(s,(rnd()*2-1)*w*1.05,[r*(1+rnd()*0.5),r*0.7,r],0.4); }
-  for (let i=0;i<9;i++){ const s=50.7+i*0.66,r=0.27+rnd()*0.08; const c=trail(s,(i%2?0.16:-0.16)+(rnd()-0.5)*0.12); rock(soup,[c[0],3.62,c[2]],[r*1.1,0.42,r],seed++,'stone',0.85); }
+  stones(f,50.7,9,3.62);
   for (let i=0;i<34;i++){ const s=50.4+rnd()*6.2,side=rnd()<0.5?-1:1,r=0.1+rnd()*0.22; place(s,side*(0.65+rnd()*0.9),[r*1.2,r*0.8,r],0.4,'wet'); }
-  for (let i=0;i<24;i++){
-    const s=58.8+i*0.56,c=trail(s,(rnd()-0.5)*0.5),rise=[0,0.16,0.3][i%3]+rnd()*0.1;
-    rock(soup,[c[0],c[1]+rise-0.12,c[2]],[0.75+rnd()*0.35,0.4,0.42+rnd()*0.1],seed++);
-  }
+  boulders(f,58.8,24);
   for (let i=0;i<46;i++){ const s=58.5+rnd()*15,r=0.12+rnd()*0.3; place(s,(rnd()<0.5?-1:1)*(0.6+rnd()*0.7),[r*1.2,r,r],0.2); }
-  for (let s=75.6;s<88;s+=0.27){
-    for (const y of [0.8,1.15]){
-      const w=at(s),r=0.075+rnd()*0.035,h=y+(rnd()-0.5)*0.2,level=(s>81.4&&s<82.2?7.5:w.y)+w.w*w.bank;
-      rock(soup,[centre(s)+w.w+h*Math.cos(w.inner*degrees)+0.015,level+h,-s+(rnd()-0.5)*0.12],[r,r*0.75,r*1.6],seed++);
-    }
-  }
-  for (const [s0,s1,h] of [[77.2,79.6,1.02],[80.9,82.9,1.08],[84,86,0.95]]){
-    const on=(s,k)=>{ const w=at(s),y=h+0.07*Math.sin(s*5); return [centre(s)+w.w+y*Math.cos(w.inner*degrees)-0.045-k,(s>81.4&&s<82.2?7.5:w.y)+w.w*w.bank+y,-s]; };
-    let a=on(s0-0.15,-0.12); for (let s=s0;s<=s1+0.01;s+=0.2){ const b=on(s,s>s1-0.1?-0.12:0); pole(soup,a,b,0.034,0.032,'bark',[0.36,0.25,0.16]); a=b; }
-  }
-  for (let y=0.3;y<2.45;y+=0.33){
-    for (let x=-1.35;x<1.4;x+=0.4){
-      const r=0.075+rnd()*0.045,jx=x+(rnd()-0.5)*0.2,jy=y+(rnd()-0.5)*0.12,s=95.75+0.25*jy/2.5;
-      rock(soup,[centre(s)+jx,7.7+jy,-s+0.02],[r*1.5,r*0.8,r*1.15],seed++,'stone',1.08);
-    }
-  }
-  const clumps=[],tuft=(s,x,r)=>{ const c=trail(s,x); rock(soup,[c[0],c[1]+r*0.25,c[2]],[r,r*0.9,r],seed++,'tuft'); clumps.push([...c,r]); };
-  const sapling=(s,x)=>tree(soup,trail(s,x),5+rnd()*2.5,rnd,{slim:0.35,low:0.55});
-  const root=(s,x,l)=>{ let a=trail(s,x); for (let k=0;k<4;k++){ const b=trail(s+(k+1)*l/4,x+(rnd()-0.5)*0.3); pole(soup,mad(a,[0,1,0],k%2?0.05:-0.02),mad(b,[0,1,0],k%2?-0.02:0.05),0.045,0.04,'bark',[0.33,0.23,0.15]); a=b; } };
-  for (const [s0,s1,w] of [[101.1,106.1,2.7],[129.7,134.5,2.4]]){
-    for (let s=s0,side=1;s<s1;s+=0.21,side=-side){
-      for (const [x,wide,r] of [[0.19*side,0.12,[0.19,0.07,0.17]],[-0.68*side,0.4,[0.13,0.08,0.1]]]){ const c=trail(s+rnd()*0.04,x+(rnd()-0.5)*wide),k=0.9+rnd()*0.25; rock(soup,[c[0],c[1]+0.01,c[2]],r.map(q=>q*k),seed++,'stone',1.1); }
-      tuft(s+rnd()*0.1,-w*(0.45+0.5*rnd()),0.09+rnd()*0.05); if (rnd()<0.6){ tuft(s,-w*(0.45+0.5*rnd()),0.08+rnd()*0.05); }
-    }
-    for (let s=s0;s<s1-0.9;s+=0.42){ root(s,w*(0.5+0.4*rnd()),0.9); if (rnd()<0.5){ sapling(s+0.2,w*(0.45+0.5*rnd())); } }
-  }
-  for (let s=111;s<119.4;s+=0.55){ tuft(s,0.35+rnd()*0.5,0.1+rnd()*0.05); tuft(s+0.25,-0.5+rnd()*0.7,0.08+rnd()*0.05); if (Math.round(s/0.55)%2){ sapling(s,0.55+rnd()*0.2); } }
-  const span=(x,y,r1,r2,s0,s1)=>pole(soup,[centre(s0)+x,y,-s0],[centre(s1)+x,y+0.08,-s1],r1,r2,'bark',[0.35,0.26,0.18],10);
-  span(-0.1,19.16,0.21,0.17,121.7,127.9); span(0.42,20.05,0.075,0.05,122,127.7);
-  for (const s of [122,127.7]){ const c=trail(s,0.42); pole(soup,mad(c,[0,1,0],-0.3),[c[0],20.14,c[2]],0.06,0.05,'bark',[0.35,0.26,0.18]); }
+  holds(f,75.6,88,[[77.2,79.6,1.02],[80.9,82.9,1.08],[84,86,0.95]],s=>s>81.4&&s<82.2?7.5:at(s).y);
+  wall(f,95.75,7.7);
+  scramble(f,101.1,106.1,2.7); scramble(f,129.7,134.5,2.4); traverse(f,111,119.4); bridge(f,121.7,127.9,19.16);
   for (let i=0;i<120;i++){ const s=137+rnd()*22,w=at(s).w,r=0.05+rnd()*rnd()*0.3; place(s,(rnd()*2-1)*w*1.1,[r*(1+rnd()*0.6),r*0.7,r],0.4); }
   const trees=[],early=new Soup(); early.pos=[...soup.pos]; early.mat=[...soup.mat]; early.solid=[...soup.solid]; early.build();
   const v=valley(soup,rnd,at,centre);
@@ -173,7 +140,8 @@ export const makeWorld=()=>{
   }
   const people=[...folk.map(p=>({...p,at:trail(p.s,p.x)})),...v.folk]; soup.build();
   for (const p of people){ p.home=p.at=[p.at[0],soup.supports(p.at[0],p.at[2]).at(-1).y,p.at[2]]; }
-  return {soup,tufts:[...tufts,...v.tufts],clumps,folk:people,rests:[...rests,...v.rests],signs:v.signs,water:{y:3.78,s0:49.9,s1:57.1}};
+  const all=[...rests,...v.rests],spots=[...places.map(p=>({...p,p:trail(p.s,p.x)})),...all.slice(11,15).map((r,i)=>({name:towns[i+2].name,p:r.p,yaw:r.yaw,seat:true}))];
+  return {soup,tufts:[...tufts,...v.tufts],clumps,folk:people,rests:all,signs:v.signs,water:{y:3.78,s0:49.9,s1:57.1},places:spots,chart:{box:[-212,-238,250],rivers,roads,towns,hard:Array.from({length:70},(_,i)=>trail(20+i*2.1))},low:-60,first:4};
 };
 export const folk=[
   {s:3.2,x:-1.75,good:'cheese',sells:true,price:4,coat:[0.24,0.32,0.38]},{s:8.2,x:1.9,good:'cloth',sells:true,price:9,coat:[0.42,0.30,0.16],skirt:true},

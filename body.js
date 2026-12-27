@@ -231,9 +231,9 @@ export class Body{
     }
     const start=swinging?l.swing.to.p:l.swing?l.swing.from:l.state==='free'?mad(this.hip(l),up,-0.93):l.p,arm=mates.find(m=>m.hand&&dist(aim.p,this.shoulder(m))<1.3),hauling=mates.filter(m=>m.hand&&m.state==='planted').length===2;
     const point=arm&&!hauling?add(start,limit(sub(aim.p,mad(this.shoulder(arm),up,-0.25)),1.5)):aim.p,to=sub(point,start);
-    const near=aim.far?0:1-smooth(1.25,1.9,dist(point,from)),speed=clamp(this.pace(),0,1.8),dir=norm(lerp(head,norm(to),near));
+    const near=aim.far?0:1-smooth(1.25,1.9,dist(point,from)),speed=clamp(this.pace(),0,1.8); let dir=norm(lerp(head,norm(to),near));
     const reach=near>0.5?Math.max(0.02,len(to)):9,back=mix(-0.46,0.1,smooth(0.25,0.95,speed)*(1-near)),d=Math.min(back+(tune.sweep+1.2*speed)*held,reach);
-    let q=mad(start,dir,d);
+    let q=mad(start,dir,d); if (this.post && l.state!=='free'){ q=this.around(start,q,d<0,l); const v=flat(sub(q,start)); if (len(v)>0.03){ dir=mul(norm(v),Math.sign(d)); } }
     if (near<0.5 && l.state!=='free'){ const ahead=dot(sub(q,this.pelvis),dir),most=this.gentle()?mix(0.66,0.2+0.29*Math.max(speed,len(this.cruise)),smooth(0.15,0.5,speed)):0.3*speed+mix(0.66,0.36,smooth(0.6,1.5,speed)); if (ahead>most){ q=mad(q,dir,most-ahead); } const least=0.12+0.1*speed; if (ahead<least){ q=mad(q,dir,(least-ahead)*smooth(0.45,0.75,speed)*smooth(0.4,0.8,this.glide)); } }
     const planted=o.state==='planted',ref=planted?o.p:o.swing?o.swing.to.p:mad(this.hip(o),up,-0.93),side=right(yawOf(flat(dir)));
     if (near<0.5){ const off=dot(sub(q,ref),side); q=mad(q,side,(l.side*0.2-off)*clamp(Math.abs(d)/0.3,0,1)*(1-2*near)); }
@@ -271,11 +271,12 @@ export class Body{
   get holding(){ return this.ledge!==null || this.grips().some(l=>!l.offer && !this.leaving(l) && (!this.level || Math.abs(l.n[1])<0.8)); }
   get heading(){
     if (this.ledge!==null){ return this.ledge; }
+    if (this.post){ const most=this.grips().length>1?0.8:1.3; return this.post.yaw+clamp(wrap(this.view.yaw-this.post.yaw),-most,most); }
     const hands=this.grips().filter(l=>!l.offer && (Math.abs(l.n[1])<0.8 || l.p[1]>this.c[1] || !this.level)); if (!hands.length){ return this.view.yaw; }
     return yawOf(norm(hands.reduce((a,l)=>add(a,mad(norm(flat(sub(l.p,this.c))),flat(l.n),-0.7-smooth(0.8,0.5,Math.abs(l.n[1])))),[0,0,0])));
   }
   pull(p){
-    const hands=this.grips().filter(l=>!l.offer && !this.leaving(l)),x=right(this.heading); if (!hands.length || !this.holding || this.ledge===null && !this.face && !this.level){ return [0,0,0]; }
+    const hands=this.grips().filter(l=>!l.offer && !this.leaving(l)),x=right(this.heading); if (!hands.length || !this.holding || this.post || this.ledge===null && !this.face && !this.level){ return [0,0,0]; }
     return mul(x,clamp(hands.reduce((a,l)=>a+dot(sub(l.p,p),x)-l.side*0.2,0)/hands.length,-0.35,0.35));
   }
   tread(l,base){ return base+clamp(wrap(this.heading-l.side*(this.ledge!==null || this.face?0.9:0.2)-base),l.side>0?-2.2:-0.3,l.side>0?0.3:2.2); }
@@ -341,7 +342,7 @@ export class Body{
   }
   course(t){ return {go:smooth(0.1,0.93,t),lift:smooth(0,0.3,t)*(1-smooth(0.72,1,t))}; }
   plant(l,h){
-    const auto=!!l.swing?.fast; this.flesh.block[l.i]=0; Object.assign(l,{state:'planted',p:h.p,n:h.n,fwd:h.fwd,qual:h.qual,contacts:h.contacts.map(k=>({...k,f:[0,0,0]})),swing:null,slip:0,strain:0,clash:0,rest:this.t,smear:!!h.smear,mat:h.mat,offer:h.offer||null,auto,ease:0});
+    const auto=!!l.swing?.fast && !l.swing.kept; this.flesh.block[l.i]=0; Object.assign(l,{state:'planted',p:h.p,n:h.n,fwd:h.fwd,qual:h.qual,contacts:h.contacts.map(k=>({...k,f:[0,0,0]})),swing:null,slip:0,strain:0,clash:0,rest:this.t,smear:!!h.smear,mat:h.mat,offer:h.offer||null,auto,ease:0});
     l.heel=h.heel||0; if (l.hand){ l.curls=h.offer?[0.75,0.75,0.75,0.75]:[1,1,1,1]; } else { this.off=0; }
     this.events.push({kind:l.hand?'grab':'step',mat:h.mat,l});
   }
@@ -380,7 +381,30 @@ export class Body{
     this.gate(dt);
     const eye=this.eyeGoal(); this.eye=add(eye,limit(mul(sub(mad(this.eye,this.v,dt),eye),Math.exp(-dt*15)),0.02));
   }
-  leaving(l){ return this.level && (l.auto || this.lastPress>l.rest+0.1); }
+  leaving(l){ const e=this.level&&!l.auto&&l.mat==='bark'?this.post:null; if (e){ return this.limbs.slice(2).some(o=>len(flat(sub(o.swing?.to?.p||o.p,e.c)))>e.r+0.85); } return this.level && (l.auto || this.lastPress>l.rest+0.1); }
+  get post(){
+    if (this.postAt===this.t){ return this.trunk; } this.postAt=this.t; this.trunk=null; if (this.rump || this.seat || !this.feet().length || this.feet().some(l=>l.n[1]<0.8)){ return null; }
+    for (const l of this.grips()){
+      if (l.mat!=='bark' || Math.abs(l.n[1])>0.6){ continue; } const n=norm(flat(l.n)),h=this.soup.ray(mad(l.p,n,-1),n,0.98); if (!h || h.mat!=='bark'){ continue; } const r=(1-h.d)/2,c=mad(l.p,n,-r);
+      if ([-0.35,0.35].every(y=>{ const w=this.soup.nearest(add(c,[0,y,0]),r+0.12); return w && w.mat==='bark' && Math.abs(w.n[1])<0.6; })){ return this.trunk={c,r,yaw:yawOf(norm(flat(sub(c,this.pelvis))))}; }
+    }
+    return null;
+  }
+  around(start,q,back,l){
+    const e=this.post,s=wrap(this.view.yaw-e.yaw),d=flat(sub(start,e.c)),far=len(d),out=norm(d),left=mul(right(yawOf(mul(out,-1))),-1),k=(back?-1:1)*len(flat(sub(q,start))),away=-Math.cos(s)*k,turn=clamp(1.5*Math.sin(s),-1,1)*k/Math.max(0.3,far),most=clamp(turn,-0.9,0.9);
+    const ideal=e.r+0.42-l.side*0.1*Math.sin(clamp(s,-1.2,1.2)),to=away>0.05&&Math.abs(s)>1.7?far+away:mix(far,ideal,Math.min(1,Math.abs(k)*3));
+    const p=mad(e.c,add(mul(out,Math.cos(most)),mul(left,Math.sin(most))),to); return [p[0],q[1],p[2]];
+  }
+  relay(o){
+    if (o.state!=='free' || o.press!==null || o.cmd || this.t-o.rest<0.4){ return; }
+    const e=this.post,s=this.shoulder(o),to=norm(flat(sub(s,e.c))),h=this.handhold(add(mad(e.c,to,e.r),[0,s[1]-0.05-e.c[1],0]),s,o,0.4); if (h?.mat==='bark' && this.awkward(o,h.p)<0.1){ this.begin(o,{hold:h,energy:0.8},true); o.swing.kept=true; } else { o.rest=this.t; }
+  }
+  slide(l,dt){
+    const e=this.post; if (!e || l.mat!=='bark' || l.offer || len(sub(flat(l.p),flat(e.c)))>e.r+0.1){ return; }
+    const s=this.shoulder(l),out=norm(flat(sub(s,e.c))),x=right(yawOf(mul(out,-1))),d=flat(sub(l.p,e.c)),off=wrap(Math.atan2(dot(d,x),dot(d,out))-l.side); const high=s[1]-0.05-l.p[1],rise=high-clamp(high,-0.2,0.2); if (Math.abs(off)<(l.sliding?0.08:0.4) && !rise){ l.sliding=false; return; } l.sliding=true;
+    const a=Math.atan2(dot(d,x),dot(d,out))-clamp(off,-4*dt,4*dt),to=add(mul(out,Math.cos(a)),mul(x,Math.sin(a))),h=add(mad(e.c,to,e.r+0.12),[0,l.p[1]+clamp(rise,-0.6*dt,0.6*dt)-e.c[1],0]),w=this.soup.ray(h,mul(to,-1),0.2); if (!w || w.mat!=='bark'){ return; }
+    const q=mad(mad(h,to,-w.d),w.n,0.006),v=sub(q,l.p); l.p=q; l.n=w.n; l.fwd=norm(onPlane(l.fwd,w.n)); for (const k of l.contacts){ k.p=add(k.p,v); k.n=w.n; }
+  }
   flatHere(){
     const y=this.pelvis[1]-(this.rump?size.butt:size.stand*(1-0.4*this.crouch)); let good=0;
     for (let k=0;k<8;k++){ const a=k*Math.PI/4,h=this.soup.supports(this.c[0]+Math.cos(a)*0.55,this.c[2]+Math.sin(a)*0.55).find(h=>Math.abs(h.y-y)<0.35 && h.n[1]>0.8); if (h){ good++; } }
@@ -662,9 +686,10 @@ export class Body{
         const over=far-armMax,wrong=this.awkward(l,l.p)>0.3 || over>0.07 || F.block[l.i]>0.15; l.ease=(this.leaving(l)||l.auto&&this.rump)&&this.balance.d<0.06?l.ease+dt:0; if (l.ease>0.3 && !this.tucked && (l.auto || over>0.015)){ this.free(l); continue; } l.clash=wrong?l.clash+dt:Math.max(0,l.clash-2*dt);
         if (over>0 && !this.leaving(l) && l.contacts[0].adh>200){ const to=norm(sub(l.p,this.shoulder(l))); this.c=mad(this.c,to,Math.min(0.02,over)*0.3); this.v=mad(this.v,to,Math.max(0,-dot(this.v,to))*0.5); }
         if (over>0.3 || l.clash>4 || l.strain>2+tune.forgiveness){ this.free(l); continue; }
+        if (l.clash>0.15 && !l.auto && this.post){ const o=this.limbs[1-l.i]; if (l.clash>0.5 && o.state==='planted' && o.mat==='bark' && o.clash<0.1){ this.free(l); continue; } this.relay(o); }
         if (l.clash>0.3 && (stable||this.limbs[1-l.i].state==='planted') && this.t-(l.moved||0)>0.7 && !this.limbs[1-l.i].swing){
           l.moved=this.t; const s=this.shoulder(l),q=lerp(l.p,add(s,mul(norm(add(sub(l.p,s),mul(right(this.yaw),l.side*0.15))),0.45)),0.6),h=this.handhold(q,s,l,0.25);
-          if (h && h.qual>Math.min(0.3,l.qual-0.1) && this.awkward(l,h.p)<0.05){ this.begin(l,{hold:h,energy:1},true); } else if (stable && l.clash>1){ this.free(l); }
+          if (h && h.qual>Math.min(0.3,l.qual-0.1) && this.awkward(l,h.p)<0.05){ const kept=!l.auto && !!this.post; this.begin(l,{hold:h,energy:1},true); l.swing.kept=kept; } else if (stable && l.clash>1){ this.free(l); }
         }
         continue;
       }
@@ -733,7 +758,7 @@ export class Body{
     const speed=this.v; if (held){ const lost=sub(to.c,this.c); for (const w of walls){ this.v=mad(this.v,w,Math.max(0,-dot(this.v,w))); } if (shut.size){ this.v=mad(this.v,lost,-0.5/dt); } this.leanV=mul(this.leanV,0.5); }
     this.shock=this.shock*Math.exp(-dt*5)+Math.max(0,len(speed)-len(this.v)); this.worst=Math.max(this.worst,this.shock);
     for (const l of this.limbs){
-      if (l.hand && l.state==='planted' && !l.offer){ this.regrip(l,dt); }
+      if (l.hand && l.state==='planted' && !l.offer){ this.slide(l,dt); this.regrip(l,dt); }
       let to=this.tilt(l),sway=l.hand && l.state==='planted'?F.open(l):0; if (l.state==='planted' || l.path && F.block[l.i]>0.4){ l.path=l.search=null; }
       if (l.path){ let e=F.now[l.i]; while (l.path.length>1 && dist(l.path[0].p,e.end.pose.p)<0.012){ l.path.shift(); } to=l.path[0]; sway=clamp(to.bend-e.bend,-0.1,0.1); if (l.path.length===1 && dist(to.p,e.end.pose.p)<0.012){ l.path=null; F.block[l.i]=0; } }
       else if (F.block[l.i]>0.08 && l.state!=='planted' && F.seek(l,[to,...this.homes(l)])){ }
