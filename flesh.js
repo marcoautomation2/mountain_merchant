@@ -95,6 +95,10 @@ export class Flesh{
     const ax=cross(A,u),q=add(add(mul(r,y),cross(ax,r)),mul(ax,dot(ax,r)/(1+y+1e-6))),R=norm(onPlane(q,A)),h=norm(onPlane(cross(B,A),A)),turn=Math.atan2(dot(cross(R,h),A),dot(R,h))*l.side,bent=clamp((Math.acos(clamp(dot(A,B),-1,1))-0.35)*3,0,1),pitch=-Math.atan2(dot(B,pose.fwd),-dot(B,pose.n)),roll=Math.abs(dot(B,cross(pose.fwd,pose.n)));
     return pos(-0.42-z)+pos(Math.min(-0.1-z,x-0.5))+pos(-0.6-y)+pos(x-0.94)+pos(-0.45-x)+pos(Math.min(0.35-y,0.17-0.5*y-z))+pos(Math.max(turn-1.3-0.7*clamp(1.1-y,0,1),-turn-0.8))*bent*0.5+pos(Math.abs(pitch)-0.95)*0.5+pos(roll-0.6-0.15*clamp(1.1-y,0,1));
   }
+  loose(l,to,most=9){
+    const j=this.now[l.i],d=norm(sub(j.b,j.m)),x=cross(to.fwd,d),s=len(x),a=Math.min(most,Math.atan2(s,dot(to.fwd,d))-0.45); if (a<=0 || s<1e-6){ return to; }
+    const k=mul(x,1/s),turn=v=>add(add(mul(v,Math.cos(a)),mul(cross(k,v),Math.sin(a))),mul(k,dot(k,v)*(1-Math.cos(a)))),w=mad(mad(to.p,to.n,tall.hand),to.fwd,-0.055),n=turn(to.n),fwd=turn(to.fwd); return {p:mad(mad(w,n,-tall.hand),fwd,0.055),n,fwd};
+  }
   relax(l,to){
     const j=this.now[l.i],s=norm(sub(j.m,j.b)); let {n,fwd}=to; const x=cross(fwd,n),pitch=Math.atan2(dot(s,fwd),dot(s,n)),a=pitch-clamp(pitch,-0.8,0.8),n1=add(mul(n,Math.cos(a)),mul(fwd,Math.sin(a))); fwd=sub(mul(fwd,Math.cos(a)),mul(n,Math.sin(a))); n=n1;
     const roll=Math.atan2(dot(s,x),dot(s,n)),c=roll-clamp(roll,-0.45,0.45); return {...to,n:norm(add(mul(n,Math.cos(c)),mul(x,Math.sin(c)))),fwd};
@@ -172,7 +176,7 @@ export class Flesh{
       s.n++; let to=s.goal; if (this.rnd()>0.3){ const d=this.any(up),r=R*Math.cbrt(this.rnd()),v=this.rnd()<0.5?-1:1; to=[root[0]+d[0]*r*v,root[1]+d[1]*r*v,root[2]+d[2]*r*v,mixed(lo,hi,this.rnd())*0.15,this.rnd()*0.15]; }
       let i=0,best=9; s.tree.forEach((n,q)=>{ const d=far(n.x,to); if (d<best){ best=d; i=q; } });
       for (let q=0;q<12;q++){ const x=s.tree[i].x,d=far(x,to); if (d<1e-6){ break; } const y=x.map((v,a)=>v+(to[a]-v)*Math.min(1,0.025/d)); if (!good(y,s)){ break; } s.tree.push({x:y,up:i}); i=s.tree.length-1; }
-      if (far(s.tree[i].x,s.goal)<1e-6){ const path=[]; for (let q=i;q>=0;q=s.tree[q].up){ const x=s.tree[q].x; path.unshift({p:x.slice(0,3),n:norm(lerp(s.a.n,s.z.n,x[4]/0.15)),fwd:norm(lerp(s.a.fwd,s.z.fwd,x[4]/0.15)),bend:x[3]/0.15}); } l.search=null; l.path=path; return true; }
+      if (far(s.tree[i].x,s.goal)<1e-6){ const path=[]; for (let q=i;q>=0;q=s.tree[q].up){ const x=s.tree[q].x; path.unshift({p:x.slice(0,3),n:norm(lerp(s.a.n,s.z.n,x[4]/0.15)),fwd:norm(lerp(s.a.fwd,s.z.fwd,x[4]/0.15)),bend:x[3]/0.15}); } l.search=null; l.path=path; this.block[l.i]=0; return true; }
     }
     if (s.n>90){ l.search=null; } return true;
   }

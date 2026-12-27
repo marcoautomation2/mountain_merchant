@@ -30,7 +30,7 @@ You need a desktop browser, a keyboard and a mouse.
 - Sitting: tap a mouse button to put that hand behind you, hold both feet to slide the hips.
 - Trading: a bubble shows what a villager gives and what the villager wants. Reach for the offered hand to agree.
 - `V`: small side view (right side, left side, off). `M`: map. `R`: back to the last saved place.
-- `P`: copy the state. The text holds the body and the last ten seconds of input; paste it in the menu to load it.
+- `P`: copy the state. The text holds the body and the last ten seconds of input, or up to a minute when little happens; paste it in the menu to load it.
 
 ## Files
 

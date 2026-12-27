@@ -771,7 +771,8 @@ export class Body{
       else if (F.block[l.i]>0.08 && l.state!=='planted' && F.seek(l,[to,...this.homes(l)])){ }
       else if (F.block[l.i]>0.08){ const old=l.flee; if (!old || this.t>old.t){ l.flee={t:this.t+0.12+0.2*F.rnd(),d:F.any(F.why[l.i]),sway:(F.rnd()-0.5)*0.16,on:!old?.on}; } sway=l.flee.sway; if (l.flee.on && l.state!=='planted'){ const e=F.now[l.i].end.pose; to={...to,p:mad(e.p,l.flee.d,0.016)}; } } else { l.flee=null; l.search=null; }
       if (!l.hand && l.m && !l.path){ const w=this.soup.nearest(l.m,0.17); if (w && Math.abs(w.n[1])<0.7){ sway=0.07; } }
-      if (!l.hand && l.state!=='planted'){ to=F.relax(l,to); } const stuck=F.reach(l,to,l.curls,sway),j=F.now[l.i]; F.block[l.i]=shut.has(l.i)||l.flee?.on||l.search||stuck&&dist(j.end.pose.p,l.p)>0.03?F.block[l.i]+dt:Math.max(0,F.block[l.i]-dt); l.pose=j.end.pose; l.a=j.a; l.m=j.m; l.b=j.b; l.bend=j.bend; l.grip=j.end.curls; if (l.state!=='planted'){ Object.assign(l,l.pose,{heel:0}); }
+      if (!l.hand && l.state!=='planted'){ to=F.relax(l,to); }
+      if (l.hand && !l.path && (l.state==='free' || l.state==='swing' && F.block[l.i]>0.08)){ const at=F.now[l.i].end.pose,eased=F.loose(l,at,8*dt); if (dist(eased.fwd,at.fwd)>4*dt){ to=eased; sway=0; l.search=l.flee=null; } else { to=F.loose(l,to); } } const stuck=F.reach(l,to,l.curls,sway),j=F.now[l.i]; F.block[l.i]=shut.has(l.i)||l.flee?.on||l.search||stuck&&dist(j.end.pose.p,l.p)>0.03?F.block[l.i]+dt:Math.max(0,F.block[l.i]-dt); l.pose=j.end.pose; l.a=j.a; l.m=j.m; l.b=j.b; l.bend=j.bend; l.grip=j.end.curls; if (l.state!=='planted'){ Object.assign(l,l.pose,{heel:0}); }
       if (!l.hand){ this.brace(l); }
     }
     F.was={c:this.c,lean:this.lean,yaw:this.yaw,spine:this.spine}; const near=F.block.some(x=>x>0.12)&&!this.rump?this.soup.nearest(this.pelvis,0.8):null,off=near?flat(sub(this.pelvis,near.p)):[0,0,0]; this.dodge=len(off)>0.05?limit(mad(this.dodge,norm(off),dt*0.4),0.08):mul(this.dodge,Math.exp(-dt*1.5));
