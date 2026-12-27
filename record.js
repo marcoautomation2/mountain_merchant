@@ -1,15 +1,15 @@
 import {tune} from './body.js';
 import {random} from './vec.js';
-const outside=['soup','people','flesh','offers','events','restAt','safe'],inner=['now','trunk','debt','owed','block','why','crowd','bag'],limbs=['left hand','right hand','left foot','right foot'],kept=10;
+const outside=['soup','people','flesh','offers','events','restAt','safe'],caches=['b','soup','lists','rnd','shape','crowd','who','hit'],limbs=['left hand','right hand','left foot','right foot'],kept=10;
 const f=v=>v.toFixed(2),pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
 const photo=(b,n)=>{
-  b.flesh.rnd=random(n); b.flesh.lists=[]; const own=Object.keys(b).filter(k=>!outside.includes(k)),link=(k,v)=>k==='offer'&&v?'folk '+b.people.indexOf(v.folk):v===Infinity?'inf':v;
-  return JSON.stringify({n,body:pick(b,own),flesh:pick(b.flesh,inner),tune,offers:b.offers.map(o=>b.people.indexOf(o.folk)),folk:b.people.map(p=>p.at)},link);
+  Object.assign(b.flesh,{rnd:random(n),lists:[],crowd:[],shape:null}); const own=Object.keys(b).filter(k=>!outside.includes(k)),link=(k,v)=>k==='offer'&&v?'folk '+b.people.indexOf(v.folk):v===Infinity?'inf':v;
+  return JSON.stringify({n,body:pick(b,own),flesh:pick(b.flesh,Object.keys(b.flesh).filter(k=>!caches.includes(k))),tune,offers:b.offers.map(o=>b.people.indexOf(o.folk)),folk:b.people.map(p=>p.at)},link);
 };
 export const show=(b,text)=>{
   const s=JSON.parse(text,(k,v)=>k==='offer'&&v?b.people[+v.slice(5)].offer:v==='inf'?Infinity:v); s.folk.forEach((at,i)=>{ b.people[i].at=at; });
   for (const k of Object.keys(b)){ if (!outside.includes(k)){ delete b[k]; } }
-  Object.assign(b,s.body); Object.assign(b.flesh,s.flesh,{rnd:random(s.n),lists:[]}); Object.assign(tune,s.tune); b.offers=s.offers.map(i=>b.people[i].offer); b.events=[]; return s.n;
+  Object.assign(b,s.body); Object.assign(b.flesh,s.flesh,{rnd:random(s.n),lists:[],crowd:[],shape:null}); Object.assign(tune,s.tune); b.offers=s.offers.map(i=>b.people[i].offer); b.events=[]; return s.n;
 };
 export class Record{
   constructor(b,map){ this.b=b; this.map=map; this.n=0; this.restart(); }
