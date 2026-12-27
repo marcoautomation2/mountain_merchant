@@ -1,6 +1,6 @@
 import {add,sub,mul,mad,dot,cross,len,dist,norm,lerp,flat,mix,clamp,smooth,limit,onPlane,up,forward,right,yawOf,wrap} from './vec.js';
 import {friction,grab} from './world.js';
-import {Flesh,boneCaps,trunkCaps,folkCaps,tall} from './flesh.js';
+import {Flesh,boneCaps,trunkCaps,folkCaps,tall,most} from './flesh.js';
 export const tune={forgiveness:1,sweep:2.4,pack:18};
 export const size={thigh:0.46,shin:0.46,ankle:0.095,hipSide:0.1,shoulder:0.19,shoulderUp:0.47,upperArm:0.30,foreArm:0.27,stand:0.95,centre:0.13,butt:0.13,girth:0.2};
 const legMax=0.915,legMin=0.36,armMax=0.61,g=9.81,person=68,twist=0.65,neck=1.25,toeIn=0.38,toeOut=1.3,together=0.1;
@@ -390,7 +390,8 @@ export class Body{
     return null;
   }
   stem(k){
-    if (Math.abs(k.n[1])>0.6){ return null; } const n=norm(flat(k.n)),h=this.soup.ray(mad(k.p,n,-1),n,0.98); if (!h || h.mat!=='bark'){ return null; } const r=(1-h.d)/2,c=mad(k.p,n,-r);
+    let c=null,r=0,best=0.05; for (const [a,b,r1,r2] of this.soup.poles){ const h=b[1]-a[1],t=(k.p[1]-a[1])/h; if (h<0.9*dist(a,b) || t<0 || t>1){ continue; } const q=lerp(a,b,t),s=mix(r1,r2,t),off=Math.abs(dist(q,k.p)-s); if (off<best){ best=off; c=q; r=s; } }
+    if (!c){ return null; }
     return [-0.35,0.35].every(y=>{ const w=this.soup.nearest(add(c,[0,y,0]),r+0.12); return w && w.mat==='bark' && Math.abs(w.n[1])<0.6; })?{c,r}:null;
   }
   clutch(l,h){
@@ -760,7 +761,7 @@ export class Body{
   trouble(l,a,m,b){ const d=Math.max(0,this.flesh.world(9+l.i,boneCaps(l.hand,a,m,b)).deep-0.004); return d*d*2500+d*6; }
   gate(dt){
     if (!this.level && this.glide<0.4 && len(this.v)<1.5 && !this.jump){ for (const l of this.feet()){ const r=sub(this.hip(l),this.ankle(l)),far=len(r)-legMax-0.05; if (far>0){ const d=norm(r); this.c=mad(this.c,d,-Math.min(far,0.02)); this.v=mad(this.v,d,-Math.max(0,dot(this.v,d))); } } }
-    const F=this.flesh,to={c:this.c,lean:this.lean,yaw:this.yaw,spine:this.spine},was=F.was; Object.assign(this,was); F.crowd=this.people.filter(p=>Math.hypot(p.at[0]-to.c[0],p.at[2]-to.c[2])<1.8).map(p=>({who:p,caps:folkCaps(p),arms:p.arms||[]}));
+    const F=this.flesh,to={c:this.c,lean:this.lean,yaw:this.yaw,spine:this.spine},was=F.was; for (const l of this.limbs){ const j=F.now[l.i]; if (l.state==='planted' && dist(j.a,j.b)>(l.hand?most.hand:most.foot)+0.12){ this.free(l); } } Object.assign(this,was); F.crowd=this.people.filter(p=>Math.hypot(p.at[0]-to.c[0],p.at[2]-to.c[2])<1.8).map(p=>({who:p,caps:folkCaps(p),arms:p.arms||[]}));
     F.order=[2,3,0,1].sort((a,b)=>(this.limbs[b].state==='planted')-(this.limbs[a].state==='planted')); F.debt=F.measure()+1e-9; F.owed=F.owes()+1e-9; F.swell(); const {walls,held,shut}=F.carry(to);
     const speed=this.v; if (held){ const lost=sub(to.c,this.c); for (const w of walls){ this.v=mad(this.v,w,Math.max(0,-dot(this.v,w))); } if (shut.size){ this.v=mad(this.v,lost,-0.5/dt); } this.leanV=mul(this.leanV,0.5); }
     this.shock=this.shock*Math.exp(-dt*5)+Math.max(0,len(speed)-len(this.v)); this.worst=Math.max(this.worst,this.shock);
@@ -779,9 +780,9 @@ export class Body{
   }
   homes(l){ const f=forward(this.yaw),r=mul(right(this.yaw),l.side),at=(x,y,z)=>add(mad(mad(this.root(l),r,x),f,z),[0,y,0]); return l.hand?[[0.05,-0.56,0.05],[0.1,-0.3,0.3],[0.3,-0.3,-0.05],[0.2,0.3,0.2],[0.05,-0.15,0.25]].map(q=>{ const p=at(...q),d=norm(sub(p,this.root(l))); return {p,n:norm(onPlane(r,d)),fwd:d}; }):[[0,-0.85,0.05],[0,-0.7,0.2],[0,-0.5,0.4],[0.15,-0.6,-0.2],[0.2,-0.5,0.2]].map(q=>({p:at(...q),n:up,fwd:f})); }
   regrip(l,dt){
-    const F=this.flesh,j=F.now[l.i],w=F.wrist(j.end,j.m,j.b),d=this.along(norm(sub(j.b,j.a)),l.n),x=cross(l.fwd,l.n),turn=Math.atan2(dot(d,x),dot(d,l.fwd)),heel=l.heel||0; if (Math.abs(turn)>0.12){ const a=clamp(turn*0.1,-0.03,0.03); l.fwd=norm(add(mul(l.fwd,Math.cos(a)),mul(x,Math.sin(a)))); }
-    l.heel=clamp(heel+clamp(-w.bend-0.6,-0.02,0.03),0,1); l.ache=Math.abs(w.bend)>0.75||w.side>0.4||F.block[l.i]>0.08?(l.ache||0)+dt:0;
-    if (l.ache>0.12){ l.ache=0; const h=this.handhold(l.p,this.shoulder(l),l,0.5); if (h?.sure && dist(h.p,l.p)<0.12 && h.qual>l.qual*0.7){ Object.assign(l,{p:h.p,n:h.n,fwd:h.fwd,heel:h.heel,qual:h.qual,contacts:h.contacts.map((k,i)=>({...k,f:l.contacts[i].f}))}); } }
+    const F=this.flesh,j=F.now[l.i],w=F.wrist(j.end,j.m,j.b),d=this.along(norm(sub(j.b,j.a)),l.n),x=cross(l.fwd,l.n),aim=Math.atan2(dot(d,x),dot(d,l.fwd)),turn=Math.abs(aim)>2.8?Math.abs(aim)*l.side:aim,heel=l.heel||0; if (Math.abs(turn)>0.12){ const a=clamp(turn*0.1,-0.03,0.03); l.fwd=norm(add(mul(l.fwd,Math.cos(a)),mul(x,Math.sin(a)))); }
+    l.heel=clamp(heel+clamp((-w.bend-0.6)*0.2,-0.02,0.03),0,1); l.ache=Math.abs(w.bend)>0.75||w.side>0.4||F.block[l.i]>0.08?(l.ache||0)+dt:0;
+    if (l.ache>0.12){ l.ache=0; const h=this.handhold(l.p,this.shoulder(l),l,0.5); if (h?.sure && dist(h.p,l.p)<0.12 && dist(h.p,l.p)>0.01 && h.qual>l.qual*0.7){ Object.assign(l,{p:h.p,n:h.n,fwd:h.fwd,heel:h.heel,qual:h.qual,contacts:h.contacts.map((k,i)=>({...k,f:l.contacts[i].f}))}); } }
   }
   wake(){
     const F=this.flesh,grid=[]; F.debt=0; F.owed=0; F.crowd=[]; for (const h of [-1,-0.7,-0.3,0,0.4]){ for (let k=0;k<8;k++){ grid.push([Math.cos(k*Math.PI/4)*Math.sqrt(1-h*h),h,Math.sin(k*Math.PI/4)*Math.sqrt(1-h*h)]); } } const bends=[0,0.25,-0.25,0.5,0.8,1.1,1.5];

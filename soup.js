@@ -16,7 +16,7 @@ const closest=(p,a,b,c)=>{
   return mad(mad(a,ab,vb*k),ac,vc*k);
 };
 export class Soup{
-  constructor(cell=0.25){ this.cell=cell; this.pos=[]; this.color=[]; this.mat=[]; this.solid=[]; }
+  constructor(cell=0.25){ this.cell=cell; this.pos=[]; this.color=[]; this.mat=[]; this.solid=[]; this.poles=[]; }
   tri(a,b,c,mat,color,solid=true){
     this.pos.push(...a,...b,...c); this.mat.push(mat); this.solid.push(solid);
     this.color.push(...(color.length===3?[...color,...color,...color]:color));

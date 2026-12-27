@@ -28,6 +28,7 @@ export const box=(soup,c,size,yaw,color,mat='wood',solid=true,taper=1)=>{
   quad(v(1,-1,1),v(1,-1,-1),v(1,1,-1),v(1,1,1),0.94); quad(v(-1,-1,-1),v(-1,-1,1),v(-1,1,1),v(-1,1,-1),0.94);
 };
 export const pole=(soup,a,b,r1,r2,mat,color,n=7,ends=true)=>{
+  soup.poles.push([a,b,r1,r2]);
   const y=norm(sub(b,a)),x=norm(cross(y,Math.abs(y[1])<0.9?[0,1,0]:[1,0,0])),z=cross(x,y),ring=(c,r)=>Array.from({length:n},(_,i)=>{ const t=i/n*6.283; return mad(mad(c,x,Math.cos(t)*r),z,Math.sin(t)*r); });
   const p=ring(a,r1),q=ring(b,r2),face=(u,v,w,out,k)=>{ const good=dot(cross(sub(v,u),sub(w,u)),out)>0; soup.tri(u,good?v:w,good?w:v,mat,shade(color,k)); };
   for (let i=0;i<n;i++){ const j=(i+1)%n,out=sub(p[i],a),k=0.9+0.2*(i%2); face(p[i],p[j],q[j],out,k); face(p[i],q[j],q[i],out,k); if (!ends){ continue; } face(a,p[i],p[j],mul(y,-1),0.8); face(b,q[i],q[j],y,1.2); }

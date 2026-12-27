@@ -1,6 +1,6 @@
 import {add,sub,mul,mad,dot,cross,len,dist,norm,lerp,clamp,onPlane,up,forward,wrap,random} from './vec.js';
 const mixed=(a,b,k)=>a+(b-a)*k;
-export const tall={foot:0.095,hand:0.04},least={hand:0.19,foot:0.27};
+export const tall={foot:0.095,hand:0.04},least={hand:0.19,foot:0.27},most={hand:0.6,foot:0.92};
 const none={deep:0,n:up},gap=0.0005,sole=[[0,0.02,-0.1,0.13,0.02],[-0.024,0.02,-0.09,0.09,0.02],[0.028,0.02,-0.085,0.1,0.02],[0.002,0.052,-0.075,0.055,0.042]];
 const long=[0.88,1,0.95,0.78],joints=[0.036,0.026,0.018],turns=[0.55,1.05,0.8],thick=[0.009,0.0083,0.0076];
 const local=(p,x,n,f)=>(a,b,c)=>[p[0]+x[0]*a+n[0]*b+f[0]*c,p[1]+x[1]*a+n[1]*b+f[1]*c,p[2]+x[2]*a+n[2]*b+f[2]*c];
@@ -106,10 +106,11 @@ export class Flesh{
   bones(l,e,bend,a=this.b.root(l)){
     const b=this.b,end=mad(mad(e.pose.p,e.pose.n,l.hand?tall.hand:tall.foot),e.pose.fwd,l.hand?-0.055:-0.045),m=b.fold(l,a,end,b.yaw,e.pose.fwd)(bend); return {a,m,b:end,bend,caps:boneCaps(l.hand,a,m,end)};
   }
-  probe(l,e,bend,trunk,others,limit=this.debt,most=this.now[l.i]?.over||0,root){
+  probe(l,e,bend,trunk,others,limit=this.debt,bent=this.now[l.i]?.over||0,root){
     const j=this.bones(l,e,bend,root),h={deep:0,n:up},far=dist(j.a,j.b),tight=(l.hand?least.hand:least.foot)-far; j.end=e; this.inner=true;
     if (tight>0){ this.hit={deep:tight,n:norm(sub(j.b,j.a))}; if (tight>limit){ this.inner=false; return null; } }
-    const strain=q=>((l.hand?this.wrist(e,q.m,q.b).over:0)+this.joint(l,e.pose,q.a,q.m,q.b))*0.05; j.over=strain(j); if (j.over>Math.max(limit,most)){ this.hit={deep:0.004,joint:true,n:norm(add([0,1,2].map(k=>j.over-strain(this.bones(l,e,bend,j.a.map((v,i)=>i===k?v+0.004:v)))),[0,1e-9,0]))}; return null; }
+    const old=this.now[l.i],long=far-Math.max((l.hand?most.hand:most.foot)+0.15,old?dist(old.a,old.b)+1e-9:0); if (long>limit){ this.hit={deep:-long,n:norm(sub(j.b,j.a))}; this.inner=false; return null; }
+    const strain=q=>((l.hand?this.wrist(e,q.m,q.b).over:0)+this.joint(l,e.pose,q.a,q.m,q.b))*0.05; j.over=strain(j); if (j.over>Math.max(limit,bent)){ this.hit={deep:0.004,joint:true,n:norm(add([0,1,2].map(k=>j.over-strain(this.bones(l,e,bend,j.a.map((v,i)=>i===k?v+0.004:v)))),[0,1e-9,0]))}; return null; }
     this.world(l.i,j.caps,h,limit); this.folk(l,j.caps,h); if (h.deep>limit){ this.hit=h; return null; }
     pairs(j.caps,trunk,h,1); if (l.hand && trunk.length){ pairs([j.caps[0]],trunk.slice(4,8),h); } if (h.deep>limit){ this.hit=h; return null; }
     pairs(e.caps,trunk,h); if (h.deep>limit){ this.hit=h; this.inner=false; return null; }
@@ -119,7 +120,7 @@ export class Flesh{
     return j;
   }
   settle(l,e,bend,trunk,others,wide){
-    for (const o of wide||[l.hand&&l.state==='planted'?0:-0.015*bend,0,0.06,-0.06,0.18,-0.18]){ const t=clamp(bend+o,l.hand?-0.9:-0.35,l.hand?1.7:1.25),j=this.probe(l,e,t,trunk,others); if (j){ return j; } if (!this.inner){ return null; } }
+    for (const o of wide||[l.hand&&l.state==='planted'?0:-0.015*bend,this.now[l.i].bend-bend,0.06,-0.06,0.18,-0.18]){ const t=clamp(bend+o,l.hand?-0.9:-0.35,l.hand?1.7:1.25),j=this.probe(l,e,t,trunk,others); if (j){ return j; } if (!this.inner){ return null; } }
     return null;
   }
   ease(l,pose,curls,bend,trunk,others,tries=4){
